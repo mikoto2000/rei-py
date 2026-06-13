@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rei.database import SqliteConnectionFactory
+from rei.database import Migration, SqliteConnectionFactory, SqliteMigrator
 from rei.paths import ReiPaths
 
 
@@ -18,6 +18,29 @@ class SqliteConnectionFactoryTest(unittest.TestCase):
                 self.assertEqual((1,), connection.execute("SELECT 1").fetchone())
 
             self.assertTrue(db_path.is_file())
+
+
+class SqliteMigratorTest(unittest.TestCase):
+    def test_applies_migrations_once_and_records_versions(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            factory = SqliteConnectionFactory(Path(tmpdir) / "test.db")
+            migrator = SqliteMigrator(
+                factory,
+                [
+                    Migration(1, "create_items", "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"),
+                    Migration(2, "seed_items", "INSERT INTO items (name) VALUES ('first')"),
+                ],
+            )
+
+            migrator.migrate()
+            migrator.migrate()
+
+            with factory.connect() as connection:
+                self.assertEqual((1,), connection.execute("SELECT COUNT(*) FROM items").fetchone())
+                self.assertEqual(
+                    [(1, "create_items"), (2, "seed_items")],
+                    connection.execute("SELECT version, name FROM schema_migrations ORDER BY version").fetchall(),
+                )
 
 
 if __name__ == "__main__":
