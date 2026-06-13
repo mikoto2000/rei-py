@@ -6,6 +6,9 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from rei.agent import ReiAgent, build_agent_executor
+from rei.commands import CommandRegistry
+from rei.config_command import ExternalConfigFileService, register_config_commands
+from rei.paths import ReiPaths
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
 
@@ -23,6 +26,13 @@ def create_agent() -> ReiAgent:
     settings = Settings.from_env()
     executor = build_agent_executor(settings, load_system_prompt())
     return ReiAgent(executor=executor, max_messages=settings.chat_memory_max_messages)
+
+
+def create_command_registry(paths: ReiPaths | None = None) -> CommandRegistry:
+    registry = CommandRegistry()
+    resolved_paths = paths or ReiPaths()
+    register_config_commands(registry, ExternalConfigFileService(resolved_paths))
+    return registry
 
 
 def main(
@@ -45,7 +55,11 @@ def main(
     agent = agent_factory()
     if not args.prompt:
         settings = Settings.from_env()
-        shell = shell_factory(agent=agent, model_name=model_name or settings.chat_model)
+        shell = shell_factory(
+            agent=agent,
+            model_name=model_name or settings.chat_model,
+            command_registry=create_command_registry(),
+        )
         return shell.run(stdout=stdout, stderr=stderr)
 
     try:

@@ -32,9 +32,10 @@ class CliTest(unittest.TestCase):
             pass
 
         class FakeShell:
-            def __init__(self, agent, model_name):
+            def __init__(self, agent, model_name, command_registry=None):
                 created["agent"] = agent
                 created["model_name"] = model_name
+                created["command_registry"] = command_registry
 
             def run(self, stdout, stderr):
                 created["ran"] = True
@@ -53,6 +54,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertTrue(created["ran"])
         self.assertEqual("test-model", created["model_name"])
+        self.assertIsNotNone(created["command_registry"])
 
     def test_main_requires_prompt(self):
         stderr = io.StringIO()
