@@ -10,6 +10,7 @@ from typing import TextIO
 
 from rei.agent import ReiAgent
 from rei.commands import CommandRegistry
+from rei.paths import ReiPaths
 
 
 def package_version() -> str:
@@ -26,7 +27,7 @@ class Shell:
     version: str = package_version()
     clock: Callable[[], time] = lambda: datetime.now().time()
     command_registry: CommandRegistry | None = None
-    history_path: Path | None = Path(".rei/history")
+    history_path: Path | None = ReiPaths().history_file_path()
 
     def run(
         self,

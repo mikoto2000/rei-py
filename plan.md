@@ -33,8 +33,8 @@
 
 ## Phase 2: 設定とパス管理
 
-- [ ] Java 版 `ReiPaths` 相当を Python に移植する。
-- [ ] `.rei/` ディレクトリ作成処理を共通化する。
+- [x] Java 版 `ReiPaths` 相当を Python に移植する。
+- [x] `.rei/` ディレクトリ作成処理を共通化する。
 - [ ] `/config path` を実装する。
 - [ ] `/config init` を実装する。
 - [ ] `/config init --force` を実装する。
