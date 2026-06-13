@@ -77,6 +77,18 @@ class ShellTest(unittest.TestCase):
 
         self.assertIn("=== thinking ===\n考え中\n=== answer ===\n答え\n", stdout.getvalue())
 
+    def test_normal_input_resolves_inline_text_file_attachment(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "memo.txt"
+            path.write_text("file body", encoding="utf-8")
+            agent = FakeAgent()
+            shell = make_shell(agent=agent)
+            inputs = iter([f"read `@file:{path}`", "/exit"])
+
+            shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO(), stderr=io.StringIO())
+
+            self.assertIn("file body", agent.messages[0])
+
     def test_quit_exits_loop(self):
         shell = make_shell()
         inputs = iter(["/quit"])

@@ -1,5 +1,7 @@
 import io
+import tempfile
 import unittest
+from pathlib import Path
 
 from rei.agent import ChatStreamEvent
 from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, register_chat_commands
@@ -66,6 +68,29 @@ class ChatCommandsTest(unittest.TestCase):
 
         self.assertEqual(0, exit_code)
         self.assertEqual("=== thinking ===\n考え中\n=== answer ===\n答え\n", stdout.getvalue())
+
+    def test_chat_command_resolves_inline_text_file_attachment(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "memo.txt"
+            path.write_text("file body", encoding="utf-8")
+            agent = FakeAgent()
+            registry = CommandRegistry()
+            register_chat_commands(registry, agent, ModelHolder("model-a"))
+
+            exit_code = registry.dispatch(f"/chat read `@file:{path}`", stdout=io.StringIO(), stderr=io.StringIO())
+
+            self.assertEqual(0, exit_code)
+            self.assertIn("file body", agent.messages[0])
+
+    def test_chat_command_prints_inline_attachment_warnings(self):
+        registry = CommandRegistry()
+        register_chat_commands(registry, FakeAgent(), ModelHolder("model-a"))
+        stderr = io.StringIO()
+
+        exit_code = registry.dispatch("/chat read `@file:/missing/nope.txt`", stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("[warn] 添付ファイルが存在しません: /missing/nope.txt\n", stderr.getvalue())
 
     def test_model_command_prints_current_model(self):
         registry = CommandRegistry()

@@ -11,6 +11,7 @@ from typing import TextIO
 from rei.agent import ReiAgent
 from rei.chat_commands import print_chat_stream_events
 from rei.commands import CommandRegistry
+from rei.inline_attachments import InlineAttachmentResolver
 from rei.paths import ReiPaths
 
 
@@ -29,6 +30,7 @@ class Shell:
     clock: Callable[[], time] = lambda: datetime.now().time()
     command_registry: CommandRegistry | None = None
     history_path: Path | None = ReiPaths().history_file_path()
+    attachment_resolver: InlineAttachmentResolver = InlineAttachmentResolver()
 
     def run(
         self,
@@ -83,15 +85,19 @@ class Shell:
 
     def _chat(self, message: str, stdout: TextIO, stderr: TextIO) -> None:
         try:
+            resolved = self.attachment_resolver.resolve(message)
+            for warning in resolved.warnings:
+                print(warning, file=stderr)
+            prompt = resolved.to_prompt_text()
             if hasattr(self.agent, "stream_chat_events"):
-                print_chat_stream_events(self.agent.stream_chat_events(message), stdout)
+                print_chat_stream_events(self.agent.stream_chat_events(prompt), stdout)
                 return
             if hasattr(self.agent, "stream_chat"):
-                for chunk in self.agent.stream_chat(message):
+                for chunk in self.agent.stream_chat(prompt):
                     print(chunk, end="", file=stdout)
                 print(file=stdout)
                 return
-            print(self.agent.chat(message), file=stdout)
+            print(self.agent.chat(prompt), file=stdout)
         except Exception as error:
             print(f"[error] {error}", file=stderr)
 

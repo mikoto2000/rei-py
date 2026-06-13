@@ -7,6 +7,7 @@ from typing import TextIO
 
 from rei.agent import ChatStreamEvent, ReiAgent
 from rei.commands import CommandRegistry
+from rei.inline_attachments import InlineAttachmentResolver
 from rei.settings import Settings
 
 
@@ -62,12 +63,16 @@ def register_chat_commands(
 @dataclass(frozen=True)
 class _ChatCommand:
     agent: ReiAgent
+    attachment_resolver: InlineAttachmentResolver = InlineAttachmentResolver()
 
     def run(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
         if not args:
             print("usage: /chat PROMPT", file=stderr)
             return 2
-        prompt = " ".join(args)
+        resolved = self.attachment_resolver.resolve(" ".join(args))
+        for warning in resolved.warnings:
+            print(warning, file=stderr)
+        prompt = resolved.to_prompt_text()
         if hasattr(self.agent, "stream_chat_events"):
             print_chat_stream_events(self.agent.stream_chat_events(prompt), stdout)
             return 0
