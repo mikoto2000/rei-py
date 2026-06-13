@@ -105,6 +105,58 @@ class CliTest(unittest.TestCase):
 
         self.assertEqual([("hello", "USER"), ("answer", "ASSISTANT")], rows)
 
+    def test_create_agent_injects_persisted_chat_history(self):
+        class FakeExecutor:
+            def invoke(self, payload):
+                return {"output": "answer"}
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            temperature=0.7,
+            chat_memory_max_messages=2,
+            chat_memory_initialize_schema="always",
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = ReiPaths(Path(tmpdir))
+            import sqlite3
+
+            paths.memory_db_path().parent.mkdir(parents=True)
+            with sqlite3.connect(paths.memory_db_path()) as connection:
+                connection.execute(
+                    """
+                    CREATE TABLE SPRING_AI_CHAT_MEMORY (
+                        conversation_id TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        timestamp INTEGER NOT NULL
+                    )
+                    """
+                )
+                connection.executemany(
+                    "INSERT INTO SPRING_AI_CHAT_MEMORY (conversation_id, content, type, timestamp) VALUES (?, ?, ?, ?)",
+                    [
+                        ("default", "old", "USER", 1000),
+                        ("default", "old answer", "ASSISTANT", 1001),
+                    ],
+                )
+
+            agent = create_agent(
+                settings=settings,
+                paths=paths,
+                executor_factory=lambda settings, system_prompt: FakeExecutor(),
+                system_prompt_loader=lambda: "system",
+            )
+
+        self.assertEqual(
+            [
+                {"role": "human", "content": "old"},
+                {"role": "ai", "content": "old answer"},
+            ],
+            agent.chat_history,
+        )
+
     def test_main_requires_prompt(self):
         stderr = io.StringIO()
 

@@ -37,10 +37,12 @@ def create_agent(
     repository = ConversationHistoryRepository(SqliteConnectionFactory(resolved_paths.memory_db_path()))
     if resolved_settings.chat_memory_initialize_schema == "always":
         repository.initialize_schema()
+    chat_history = repository.find_recent_chat_history(limit=resolved_settings.chat_memory_max_messages)
     executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,
+        chat_history=chat_history,
         conversation_history_repository=repository,
     )
 
