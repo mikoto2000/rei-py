@@ -1,6 +1,6 @@
 import unittest
 
-from rei.chat_errors import build_chat_error_message
+from rei.chat_errors import build_chat_error_message, is_chat_cancellation, is_chat_timeout
 
 
 class ChatErrorsTest(unittest.TestCase):
@@ -16,6 +16,12 @@ class ChatErrorsTest(unittest.TestCase):
 
     def test_uses_fallback_when_message_is_blank(self):
         self.assertEqual("回答の取得に失敗しました", build_chat_error_message(RuntimeError()))
+
+    def test_detects_timeout(self):
+        self.assertTrue(is_chat_timeout(TimeoutError()))
+
+    def test_detects_keyboard_interrupt_cancellation(self):
+        self.assertTrue(is_chat_cancellation(KeyboardInterrupt()))
 
 
 if __name__ == "__main__":
