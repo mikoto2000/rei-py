@@ -4,7 +4,7 @@ import random
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -20,7 +20,7 @@ class CoreTools:
         self._clock = clock or datetime.now
         self._random_source = random_source or random.random
 
-    def execute_external_program(self, command: str, args: Iterable[str] | None = None) -> str:
+    def execute_external_program(self, command: str, args: list[str] | None = None) -> str:
         if command is None or not command.strip():
             raise ValueError("command は空にできません")
         if " " in command:
