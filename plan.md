@@ -51,7 +51,7 @@
 - [x] chat response の streaming 表示を実装する。
 - [x] reasoning / thinking metadata の差分表示を実装する。
 - [x] inline file attachment 相当を設計して実装する。
-- [ ] chat timeout とキャンセル処理を追加する。
+- [x] chat timeout とキャンセル処理を追加する。
 - [x] chat エラー時の root cause 整形を Java 版に寄せる。
 - [x] chat 完了時の通知フックを追加する。
 
