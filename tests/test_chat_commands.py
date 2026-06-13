@@ -92,6 +92,23 @@ class ChatCommandsTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual("[warn] 添付ファイルが存在しません: /missing/nope.txt\n", stderr.getvalue())
 
+    def test_chat_command_formats_chat_errors(self):
+        class FailingAgent:
+            def stream_chat_events(self, message):
+                root = RuntimeError("404 page not found")
+                wrapped = RuntimeError("wrapper")
+                wrapped.__cause__ = root
+                raise wrapped
+
+        registry = CommandRegistry()
+        register_chat_commands(registry, FailingAgent(), ModelHolder("model-a"))
+        stderr = io.StringIO()
+
+        exit_code = registry.dispatch("/chat hello", stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual(1, exit_code)
+        self.assertEqual("[error] 回答の取得に失敗しました: 404 page not found\n", stderr.getvalue())
+
     def test_model_command_prints_current_model(self):
         registry = CommandRegistry()
         register_chat_commands(registry, FakeAgent(), ModelHolder("model-a"))

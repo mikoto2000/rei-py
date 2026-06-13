@@ -6,6 +6,7 @@ from typing import Protocol
 from typing import TextIO
 
 from rei.agent import ChatStreamEvent, ReiAgent
+from rei.chat_errors import build_chat_error_message
 from rei.commands import CommandRegistry
 from rei.inline_attachments import InlineAttachmentResolver
 from rei.settings import Settings
@@ -73,16 +74,20 @@ class _ChatCommand:
         for warning in resolved.warnings:
             print(warning, file=stderr)
         prompt = resolved.to_prompt_text()
-        if hasattr(self.agent, "stream_chat_events"):
-            print_chat_stream_events(self.agent.stream_chat_events(prompt), stdout)
+        try:
+            if hasattr(self.agent, "stream_chat_events"):
+                print_chat_stream_events(self.agent.stream_chat_events(prompt), stdout)
+                return 0
+            if hasattr(self.agent, "stream_chat"):
+                for chunk in self.agent.stream_chat(prompt):
+                    print(chunk, end="", file=stdout)
+                print(file=stdout)
+                return 0
+            print(self.agent.chat(prompt), file=stdout)
             return 0
-        if hasattr(self.agent, "stream_chat"):
-            for chunk in self.agent.stream_chat(prompt):
-                print(chunk, end="", file=stdout)
-            print(file=stdout)
-            return 0
-        print(self.agent.chat(prompt), file=stdout)
-        return 0
+        except Exception as error:
+            print(f"[error] {build_chat_error_message(error)}", file=stderr)
+            return 1
 
 
 @dataclass(frozen=True)

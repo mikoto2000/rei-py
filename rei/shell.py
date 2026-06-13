@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TextIO
 
 from rei.agent import ReiAgent
+from rei.chat_errors import build_chat_error_message
 from rei.chat_commands import print_chat_stream_events
 from rei.commands import CommandRegistry
 from rei.inline_attachments import InlineAttachmentResolver
@@ -99,7 +100,7 @@ class Shell:
                 return
             print(self.agent.chat(prompt), file=stdout)
         except Exception as error:
-            print(f"[error] {error}", file=stderr)
+            print(f"[error] {build_chat_error_message(error)}", file=stderr)
 
     def prompt(self) -> str:
         model_name = self.model_name() if callable(self.model_name) else self.model_name
