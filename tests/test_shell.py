@@ -89,6 +89,28 @@ class ShellTest(unittest.TestCase):
 
             self.assertIn("file body", agent.messages[0])
 
+    def test_chat_completion_notifier_is_called_after_successful_chat(self):
+        calls = []
+        shell = make_shell(completion_notifier=lambda message: calls.append(message))
+        inputs = iter(["hello", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual(["コマンド実行が完了しました"], calls)
+
+    def test_chat_completion_notifier_is_not_called_after_failed_chat(self):
+        class FailingAgent:
+            def chat(self, message):
+                raise RuntimeError("boom")
+
+        calls = []
+        shell = make_shell(agent=FailingAgent(), completion_notifier=lambda message: calls.append(message))
+        inputs = iter(["hello", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO(), stderr=io.StringIO())
+
+        self.assertEqual([], calls)
+
     def test_quit_exits_loop(self):
         shell = make_shell()
         inputs = iter(["/quit"])

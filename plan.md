@@ -53,7 +53,7 @@
 - [x] inline file attachment 相当を設計して実装する。
 - [ ] chat timeout とキャンセル処理を追加する。
 - [x] chat エラー時の root cause 整形を Java 版に寄せる。
-- [ ] chat 完了時の通知フックを追加する。
+- [x] chat 完了時の通知フックを追加する。
 
 ## Phase 4: SQLite 永続化基盤
 

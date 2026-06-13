@@ -15,6 +15,8 @@ from rei.commands import CommandRegistry
 from rei.inline_attachments import InlineAttachmentResolver
 from rei.paths import ReiPaths
 
+COMMAND_COMPLETION_MESSAGE = "コマンド実行が完了しました"
+
 
 def package_version() -> str:
     try:
@@ -32,6 +34,7 @@ class Shell:
     command_registry: CommandRegistry | None = None
     history_path: Path | None = ReiPaths().history_file_path()
     attachment_resolver: InlineAttachmentResolver = InlineAttachmentResolver()
+    completion_notifier: Callable[[str], None] | None = None
 
     def run(
         self,
@@ -92,13 +95,16 @@ class Shell:
             prompt = resolved.to_prompt_text()
             if hasattr(self.agent, "stream_chat_events"):
                 print_chat_stream_events(self.agent.stream_chat_events(prompt), stdout)
+                self._notify_completion()
                 return
             if hasattr(self.agent, "stream_chat"):
                 for chunk in self.agent.stream_chat(prompt):
                     print(chunk, end="", file=stdout)
                 print(file=stdout)
+                self._notify_completion()
                 return
             print(self.agent.chat(prompt), file=stdout)
+            self._notify_completion()
         except Exception as error:
             print(f"[error] {build_chat_error_message(error)}", file=stderr)
 
@@ -155,6 +161,10 @@ class Shell:
         with self.history_path.open("a", encoding="utf-8") as history:
             history.write(line)
             history.write("\n")
+
+    def _notify_completion(self) -> None:
+        if self.completion_notifier is not None:
+            self.completion_notifier(COMMAND_COMPLETION_MESSAGE)
 
 
 def format_user_input(input_text: str) -> str:
