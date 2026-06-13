@@ -71,7 +71,7 @@
 - [x] `rei.memory.enabled` を実装する。
 - [x] Memory model: `Memory`, `MemoryScope`, `MemoryStatus`, `MemoryType` を移植する。
 - [x] `MemoryService` を移植する。
-- [ ] `SensitiveInfoDetector` を移植する。
+- [x] `SensitiveInfoDetector` を移植する。
 - [ ] `MemoryConflictResolver` を移植する。
 - [ ] `MemoryConsolidatorService` を移植する。
 - [ ] `MemoryExporter` を移植する。
