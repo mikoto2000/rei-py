@@ -64,3 +64,21 @@ class SqliteMigrator:
                     "INSERT INTO schema_migrations (version, name) VALUES (?, ?)",
                     (migration.version, migration.name),
                 )
+
+
+def build_database_error_message(error: BaseException) -> str:
+    message = str(error).strip()
+    normalized = message.lower()
+    if "database is locked" in normalized or "database table is locked" in normalized:
+        return "SQLite データベースがロックされています。しばらく待ってから再実行してください。"
+    if "file is not a database" in normalized or "database disk image is malformed" in normalized:
+        return "SQLite データベースが破損している可能性があります。バックアップからの復旧を検討してください。"
+    if (
+        "no such table" in normalized
+        or "no such column" in normalized
+        or "schema" in normalized and "mismatch" in normalized
+    ):
+        return "SQLite schema が想定と一致しません。migration の適用状態を確認してください。"
+    if not message:
+        return "SQLite 操作に失敗しました"
+    return f"SQLite 操作に失敗しました: {message}"

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rei.database import Migration, SqliteConnectionFactory, SqliteMigrator
+from rei.database import Migration, SqliteConnectionFactory, SqliteMigrator, build_database_error_message
 from rei.paths import ReiPaths
 
 
@@ -66,6 +66,32 @@ class SqliteMigratorTest(unittest.TestCase):
                     [(1, "create_items"), (2, "seed_items")],
                     connection.execute("SELECT version, name FROM schema_migrations ORDER BY version").fetchall(),
                 )
+
+
+class DatabaseErrorPolicyTest(unittest.TestCase):
+    def test_formats_locked_database_error(self):
+        self.assertEqual(
+            "SQLite データベースがロックされています。しばらく待ってから再実行してください。",
+            build_database_error_message(sqlite3.OperationalError("database is locked")),
+        )
+
+    def test_formats_corrupted_database_error(self):
+        self.assertEqual(
+            "SQLite データベースが破損している可能性があります。バックアップからの復旧を検討してください。",
+            build_database_error_message(sqlite3.DatabaseError("file is not a database")),
+        )
+
+    def test_formats_schema_mismatch_error(self):
+        self.assertEqual(
+            "SQLite schema が想定と一致しません。migration の適用状態を確認してください。",
+            build_database_error_message(sqlite3.OperationalError("no such table: memories")),
+        )
+
+    def test_formats_unknown_database_error(self):
+        self.assertEqual(
+            "SQLite 操作に失敗しました: boom",
+            build_database_error_message(sqlite3.DatabaseError("boom")),
+        )
 
 
 if __name__ == "__main__":
