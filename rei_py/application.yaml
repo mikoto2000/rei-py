@@ -1,0 +1,16 @@
+spring:
+  ai:
+    openai:
+      base-url: http://localhost:11434
+      api-key: dummy-key
+      chat:
+        options:
+          model: qwen3.5:122b
+          temperature: 0.3
+      embedding:
+        options:
+          model: qwen3-embedding:8b
+rei:
+  core:
+    system-prompt: classpath:/system_prompt.md
+    chat-memory-max-messages: 100

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rei_py.settings import Settings, load_system_prompt
+from rei_py.settings import Settings, load_application_config, load_system_prompt
 
 
 class SettingsTest(unittest.TestCase):
@@ -31,6 +31,79 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("gpt-test", settings.chat_model)
         self.assertEqual(0.7, settings.temperature)
         self.assertEqual(12, settings.chat_memory_max_messages)
+
+    def test_load_application_config_reads_packaged_default(self):
+        config = load_application_config()
+
+        self.assertEqual("http://localhost:11434", config["spring"]["ai"]["openai"]["base-url"])
+        self.assertEqual("qwen3.5:122b", config["spring"]["ai"]["openai"]["chat"]["options"]["model"])
+        self.assertEqual(100, config["rei"]["core"]["chat-memory-max-messages"])
+
+    def test_load_merges_external_application_yaml(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rei_dir = Path(tmpdir) / ".rei"
+            rei_dir.mkdir()
+            (rei_dir / "application.yaml").write_text(
+                "\n".join(
+                    [
+                        "spring:",
+                        "  ai:",
+                        "    openai:",
+                        "      base-url: http://configured.example/v1",
+                        "      chat:",
+                        "        options:",
+                        "          model: configured-model",
+                        "rei:",
+                        "  core:",
+                        "    chat-memory-max-messages: 42",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            settings = Settings.load(env={}, cwd=Path(tmpdir))
+
+        self.assertEqual("http://configured.example/v1", settings.openai_base_url)
+        self.assertEqual("configured-model", settings.chat_model)
+        self.assertEqual(42, settings.chat_memory_max_messages)
+
+    def test_environment_variables_override_application_yaml(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rei_dir = Path(tmpdir) / ".rei"
+            rei_dir.mkdir()
+            (rei_dir / "application.yaml").write_text(
+                "\n".join(
+                    [
+                        "spring:",
+                        "  ai:",
+                        "    openai:",
+                        "      base-url: http://configured.example/v1",
+                        "      api-key: configured-key",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            settings = Settings.load(
+                env={
+                    "REI_OPENAI_BASE_URL": "http://env.example/v1",
+                    "REI_OPENAI_API_KEY": "env-key",
+                },
+                cwd=Path(tmpdir),
+            )
+
+        self.assertEqual("http://env.example/v1", settings.openai_base_url)
+        self.assertEqual("env-key", settings.openai_api_key)
+
+    def test_load_system_prompt_uses_application_yaml_path(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            prompt_path = Path(tmpdir) / "prompt.md"
+            prompt_path.write_text("yaml prompt", encoding="utf-8")
+
+            self.assertEqual(
+                "yaml prompt",
+                load_system_prompt({}, {"rei": {"core": {"system-prompt": str(prompt_path)}}}),
+            )
 
     def test_load_system_prompt_uses_env_path(self):
         with tempfile.TemporaryDirectory() as tmpdir:

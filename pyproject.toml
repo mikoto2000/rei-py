@@ -11,10 +11,11 @@ requires-python = ">=3.12"
 dependencies = [
     "langchain>=0.3,<0.4",
     "langchain-openai>=0.3,<0.4",
+    "PyYAML>=6,<7",
 ]
 
 [project.scripts]
 rei-py = "rei_py.cli:main"
 
 [tool.setuptools.package-data]
-rei_py = ["system_prompt.md"]
+rei_py = ["application.yaml", "system_prompt.md"]

@@ -4,7 +4,9 @@ import os
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
-from typing import Mapping
+from typing import Any, Mapping
+
+import yaml
 
 
 @dataclass(frozen=True)
@@ -17,20 +19,114 @@ class Settings:
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
+        return cls.load(env=env)
+
+    @classmethod
+    def load(
+        cls,
+        env: Mapping[str, str] | None = None,
+        cwd: Path | str | None = None,
+    ) -> "Settings":
         source = os.environ if env is None else env
+        config = load_application_config(cwd=cwd)
         return cls(
-            openai_base_url=source.get("REI_OPENAI_BASE_URL", "http://localhost:11434"),
-            openai_api_key=source.get("REI_OPENAI_API_KEY", "dummy-key"),
-            chat_model=source.get("REI_OPENAI_CHAT_MODEL", "qwen3.5:122b"),
-            temperature=float(source.get("REI_CHAT_TEMPERATURE", "0.3")),
-            chat_memory_max_messages=int(source.get("REI_CHAT_MEMORY_MAX_MESSAGES", "100")),
+            openai_base_url=_env_or_config(
+                source, "REI_OPENAI_BASE_URL", config, "spring.ai.openai.base-url"
+            ),
+            openai_api_key=_env_or_config(
+                source, "REI_OPENAI_API_KEY", config, "spring.ai.openai.api-key"
+            ),
+            chat_model=_env_or_config(
+                source, "REI_OPENAI_CHAT_MODEL", config, "spring.ai.openai.chat.options.model"
+            ),
+            temperature=float(
+                _env_or_config(
+                    source,
+                    "REI_CHAT_TEMPERATURE",
+                    config,
+                    "spring.ai.openai.chat.options.temperature",
+                )
+            ),
+            chat_memory_max_messages=int(
+                _env_or_config(
+                    source,
+                    "REI_CHAT_MEMORY_MAX_MESSAGES",
+                    config,
+                    "rei.core.chat-memory-max-messages",
+                )
+            ),
         )
 
 
-def load_system_prompt(env: Mapping[str, str] | None = None) -> str:
+def load_application_config(cwd: Path | str | None = None) -> dict[str, Any]:
+    config = _read_packaged_yaml("application.yaml")
+    working_directory = Path.cwd() if cwd is None else Path(cwd)
+    external_path = working_directory / ".rei" / "application.yaml"
+    if external_path.exists():
+        config = _deep_merge(config, _read_yaml_file(external_path))
+    return config
+
+
+def load_system_prompt(
+    env: Mapping[str, str] | None = None,
+    config: Mapping[str, Any] | None = None,
+) -> str:
     source = os.environ if env is None else env
     configured = source.get("REI_AI_SYSTEM_PROMPT")
     if configured:
-        return Path(configured).read_text(encoding="utf-8")
+        return _read_prompt_location(configured)
+
+    configured = _get_nested(config or load_application_config(), "rei.core.system-prompt")
+    if configured:
+        return _read_prompt_location(str(configured))
 
     return resources.files("rei_py").joinpath("system_prompt.md").read_text(encoding="utf-8")
+
+
+def _read_prompt_location(location: str) -> str:
+    if location.startswith("classpath:/"):
+        resource_name = location.removeprefix("classpath:/")
+        return resources.files("rei_py").joinpath(resource_name).read_text(encoding="utf-8")
+    return Path(location).read_text(encoding="utf-8")
+
+
+def _read_packaged_yaml(name: str) -> dict[str, Any]:
+    text = resources.files("rei_py").joinpath(name).read_text(encoding="utf-8")
+    loaded = yaml.safe_load(text)
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _read_yaml_file(path: Path) -> dict[str, Any]:
+    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _deep_merge(base: dict[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, Mapping) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _env_or_config(
+    env: Mapping[str, str],
+    env_name: str,
+    config: Mapping[str, Any],
+    config_path: str,
+) -> str:
+    if env_name in env:
+        return env[env_name]
+    value = _get_nested(config, config_path)
+    return "" if value is None else str(value)
+
+
+def _get_nested(config: Mapping[str, Any], dotted_path: str) -> Any:
+    current: Any = config
+    for part in dotted_path.split("."):
+        if not isinstance(current, Mapping) or part not in current:
+            return None
+        current = current[part]
+    return current

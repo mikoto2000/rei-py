@@ -5,7 +5,8 @@
 The current port covers the Spring AI agent core:
 
 - OpenAI-compatible chat model settings from `REI_OPENAI_*`
-- Rei system prompt loading from `REI_AI_SYSTEM_PROMPT` or the packaged default
+- Rei `application.yaml` loading with `.rei/application.yaml` overrides
+- Rei system prompt loading from `REI_AI_SYSTEM_PROMPT`, `application.yaml`, or the packaged default
 - LangChain tool-calling agent construction
 - In-process chat history with a `REI_CHAT_MEMORY_MAX_MESSAGES` limit
 - Core tools ported from `dev.mikoto2000.rei.core.Tools`
@@ -20,6 +21,28 @@ python -m pip install -e .
 ```
 
 ## Configuration
+
+Built-in defaults are provided by `rei_py/application.yaml`.
+
+You can override them from the current working directory with `.rei/application.yaml`:
+
+```yaml
+spring:
+  ai:
+    openai:
+      base-url: http://127.0.0.1:11434
+      api-key: dummy-key
+      chat:
+        options:
+          model: qwen3.5:122b
+          temperature: 0.3
+rei:
+  core:
+    system-prompt: classpath:/system_prompt.md
+    chat-memory-max-messages: 100
+```
+
+Environment variables have the highest priority:
 
 ```bash
 export REI_OPENAI_BASE_URL=http://localhost:11434
