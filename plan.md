@@ -57,7 +57,7 @@
 
 ## Phase 4: SQLite 永続化基盤
 
-- [ ] `.rei/memory.db` を作成する。
+- [x] `.rei/memory.db` を作成する。
 - [ ] DB schema migration の仕組みを追加する。
 - [ ] repository 層のテスト用 temporary DB fixture を追加する。
 - [ ] SQLite connection / transaction helper を追加する。
