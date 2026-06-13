@@ -1,6 +1,6 @@
-# rei-py
+# rei
 
-`rei-py` is a LangChain port of the core Rei AI assistant shell.
+`rei` is a LangChain port of the core Rei AI assistant shell.
 
 The current port covers the Spring AI agent core:
 
@@ -10,7 +10,7 @@ The current port covers the Spring AI agent core:
 - LangChain tool-calling agent construction
 - In-process chat history with a `REI_CHAT_MEMORY_MAX_MESSAGES` limit
 - Core tools ported from `dev.mikoto2000.rei.core.Tools`
-- A minimal `rei-py` CLI entry point
+- A minimal `rei` CLI entry point
 
 ## Setup
 
@@ -22,7 +22,7 @@ python -m pip install -e .
 
 ## Configuration
 
-Built-in defaults are provided by `rei_py/application.yaml`.
+Built-in defaults are provided by `rei/application.yaml`.
 
 You can override them from the current working directory with `.rei/application.yaml`:
 
@@ -61,7 +61,7 @@ export REI_CHAT_MEMORY_MAX_MESSAGES=100
 ## Usage
 
 ```bash
-rei-py "今日の作業を整理して"
+rei "今日の作業を整理して"
 ```
 
 ## Tests

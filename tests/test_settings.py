@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rei_py.settings import Settings, load_application_config, load_system_prompt
+from rei.settings import Settings, load_application_config, load_system_prompt
 
 
 class SettingsTest(unittest.TestCase):

@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from rei_py.core_tools import CoreTools
-from rei_py.settings import Settings
+from rei.core_tools import CoreTools
+from rei.settings import Settings
 
 
 _TOOL_SPECS = [
@@ -105,7 +105,7 @@ def _import_structured_tool() -> Any:
     try:
         from langchain_core.tools import StructuredTool
     except ModuleNotFoundError as error:
-        raise RuntimeError("LangChain is not installed. Install rei-py dependencies first.") from error
+        raise RuntimeError("LangChain is not installed. Install rei dependencies first.") from error
     return StructuredTool
 
 
@@ -113,7 +113,7 @@ def _import_chat_openai() -> Any:
     try:
         from langchain_openai import ChatOpenAI
     except ModuleNotFoundError as error:
-        raise RuntimeError("langchain-openai is not installed. Install rei-py dependencies first.") from error
+        raise RuntimeError("langchain-openai is not installed. Install rei dependencies first.") from error
     return ChatOpenAI
 
 
@@ -121,7 +121,7 @@ def _import_chat_prompt_template() -> Any:
     try:
         from langchain_core.prompts import ChatPromptTemplate
     except ModuleNotFoundError as error:
-        raise RuntimeError("LangChain is not installed. Install rei-py dependencies first.") from error
+        raise RuntimeError("LangChain is not installed. Install rei dependencies first.") from error
     return ChatPromptTemplate
 
 
@@ -129,7 +129,7 @@ def _import_messages_placeholder() -> Any:
     try:
         from langchain_core.prompts import MessagesPlaceholder
     except ModuleNotFoundError as error:
-        raise RuntimeError("LangChain is not installed. Install rei-py dependencies first.") from error
+        raise RuntimeError("LangChain is not installed. Install rei dependencies first.") from error
     return MessagesPlaceholder
 
 
@@ -137,7 +137,7 @@ def _import_create_tool_calling_agent() -> Any:
     try:
         from langchain.agents import create_tool_calling_agent
     except ModuleNotFoundError as error:
-        raise RuntimeError("LangChain is not installed. Install rei-py dependencies first.") from error
+        raise RuntimeError("LangChain is not installed. Install rei dependencies first.") from error
     return create_tool_calling_agent
 
 
@@ -145,5 +145,5 @@ def _import_agent_executor() -> Any:
     try:
         from langchain.agents import AgentExecutor
     except ModuleNotFoundError as error:
-        raise RuntimeError("LangChain is not installed. Install rei-py dependencies first.") from error
+        raise RuntimeError("LangChain is not installed. Install rei dependencies first.") from error
     return AgentExecutor

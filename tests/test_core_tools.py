@@ -3,7 +3,7 @@ import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from rei_py.core_tools import CoreTools
+from rei.core_tools import CoreTools
 
 
 class CoreToolsTest(unittest.TestCase):

@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rei-py"
+name = "rei"
 version = "0.1.0"
 description = "LangChain port of the Rei AI assistant shell."
 readme = "README.md"
@@ -15,7 +15,10 @@ dependencies = [
 ]
 
 [project.scripts]
-rei-py = "rei_py.cli:main"
+rei = "rei.cli:main"
 
 [tool.setuptools.package-data]
-rei_py = ["application.yaml", "system_prompt.md"]
+rei = ["application.yaml", "system_prompt.md"]
+
+[tool.setuptools.packages.find]
+include = ["rei*"]

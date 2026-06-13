@@ -1,7 +1,7 @@
 import io
 import unittest
 
-from rei_py.cli import main
+from rei.cli import main
 
 
 class CliTest(unittest.TestCase):
@@ -31,7 +31,7 @@ class CliTest(unittest.TestCase):
         exit_code = main([], agent_factory=lambda: None, stderr=stderr)
 
         self.assertEqual(2, exit_code)
-        self.assertIn("usage:", stderr.getvalue())
+        self.assertIn("usage: rei", stderr.getvalue())
 
 
 if __name__ == "__main__":

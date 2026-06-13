@@ -80,18 +80,18 @@ def load_system_prompt(
     if configured:
         return _read_prompt_location(str(configured))
 
-    return resources.files("rei_py").joinpath("system_prompt.md").read_text(encoding="utf-8")
+    return resources.files("rei").joinpath("system_prompt.md").read_text(encoding="utf-8")
 
 
 def _read_prompt_location(location: str) -> str:
     if location.startswith("classpath:/"):
         resource_name = location.removeprefix("classpath:/")
-        return resources.files("rei_py").joinpath(resource_name).read_text(encoding="utf-8")
+        return resources.files("rei").joinpath(resource_name).read_text(encoding="utf-8")
     return Path(location).read_text(encoding="utf-8")
 
 
 def _read_packaged_yaml(name: str) -> dict[str, Any]:
-    text = resources.files("rei_py").joinpath(name).read_text(encoding="utf-8")
+    text = resources.files("rei").joinpath(name).read_text(encoding="utf-8")
     loaded = yaml.safe_load(text)
     return loaded if isinstance(loaded, dict) else {}
 

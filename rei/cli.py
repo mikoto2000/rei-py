@@ -5,8 +5,8 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
-from rei_py.agent import ReiAgent, build_agent_executor
-from rei_py.settings import Settings, load_system_prompt
+from rei.agent import ReiAgent, build_agent_executor
+from rei.settings import Settings, load_system_prompt
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -31,7 +31,7 @@ def main(
     stdout: TextIO = sys.stdout,
     stderr: TextIO = sys.stderr,
 ) -> int:
-    parser = _ArgumentParser(prog="rei-py", stderr=stderr)
+    parser = _ArgumentParser(prog="rei", stderr=stderr)
     parser.add_argument("prompt", nargs="+", help="メッセージ")
 
     try:

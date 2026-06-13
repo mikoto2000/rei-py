@@ -1,8 +1,8 @@
 import unittest
 
-from rei_py.agent import ReiAgent, build_agent_executor, build_langchain_tools
-from rei_py.core_tools import CoreTools
-from rei_py.settings import Settings
+from rei.agent import ReiAgent, build_agent_executor, build_langchain_tools
+from rei.core_tools import CoreTools
+from rei.settings import Settings
 
 
 class FakeStructuredTool:
