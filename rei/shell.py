@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TextIO
 
 from rei.agent import ReiAgent
+from rei.chat_commands import print_chat_stream_events
 from rei.commands import CommandRegistry
 from rei.paths import ReiPaths
 
@@ -82,6 +83,9 @@ class Shell:
 
     def _chat(self, message: str, stdout: TextIO, stderr: TextIO) -> None:
         try:
+            if hasattr(self.agent, "stream_chat_events"):
+                print_chat_stream_events(self.agent.stream_chat_events(message), stdout)
+                return
             if hasattr(self.agent, "stream_chat"):
                 for chunk in self.agent.stream_chat(message):
                     print(chunk, end="", file=stdout)

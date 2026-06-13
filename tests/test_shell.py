@@ -4,6 +4,7 @@ import unittest
 from datetime import time
 from pathlib import Path
 
+from rei.agent import ChatStreamEvent
 from rei.commands import CommandRegistry
 from rei.chat_commands import ModelHolder, register_chat_commands
 from rei.shell import Shell, format_user_input, package_version
@@ -61,6 +62,20 @@ class ShellTest(unittest.TestCase):
         shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
 
         self.assertIn("ab\n", stdout.getvalue())
+
+    def test_normal_input_prints_thinking_before_answer(self):
+        class ThinkingAgent:
+            def stream_chat_events(self, message):
+                yield ChatStreamEvent("thinking", "考え中")
+                yield ChatStreamEvent("answer", "答え")
+
+        shell = make_shell(agent=ThinkingAgent())
+        inputs = iter(["hello", "/exit"])
+        stdout = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        self.assertIn("=== thinking ===\n考え中\n=== answer ===\n答え\n", stdout.getvalue())
 
     def test_quit_exits_loop(self):
         shell = make_shell()

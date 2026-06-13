@@ -51,6 +51,14 @@ class FakeStreamingExecutor(FakeExecutor):
         yield {"output": "rei"}
 
 
+class FakeThinkingStreamingExecutor(FakeExecutor):
+    def stream(self, payload):
+        self.calls.append(payload)
+        yield {"thinking": "考え"}
+        yield {"thinking": "考え中"}
+        yield {"output": "答え"}
+
+
 class AgentTest(unittest.TestCase):
     def test_build_langchain_tools_exposes_rei_tool_names(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
@@ -146,6 +154,18 @@ class AgentTest(unittest.TestCase):
         self.assertEqual([], executor.calls[0]["chat_history"])
         self.assertEqual(
             [{"role": "human", "content": "hello"}, {"role": "ai", "content": "hello rei"}],
+            agent.chat_history,
+        )
+
+    def test_rei_agent_streams_thinking_delta_events(self):
+        executor = FakeThinkingStreamingExecutor(agent="agent", tools=[])
+        agent = ReiAgent(executor=executor, max_messages=4)
+
+        events = [(event.kind, event.text) for event in agent.stream_chat_events("hello")]
+
+        self.assertEqual([("thinking", "考え"), ("thinking", "中"), ("answer", "答え")], events)
+        self.assertEqual(
+            [{"role": "human", "content": "hello"}, {"role": "ai", "content": "答え"}],
             agent.chat_history,
         )
 

@@ -23,6 +23,12 @@ _TOOL_SPECS = [
 ]
 
 
+@dataclass(frozen=True)
+class ChatStreamEvent:
+    kind: str
+    text: str
+
+
 def build_langchain_tools(
     core_tools: CoreTools | None = None,
     structured_tool_cls: Any | None = None,
@@ -95,19 +101,31 @@ class ReiAgent:
         return output
 
     def stream_chat(self, message: str):
-        chunks: list[str] = []
+        for event in self.stream_chat_events(message):
+            if event.kind == "answer":
+                yield event.text
+
+    def stream_chat_events(self, message: str):
+        answer_chunks: list[str] = []
+        previous_thinking = ""
         for chunk in self.executor.stream(
             {
                 "input": message,
                 "chat_history": list(self.chat_history),
             }
         ):
+            thinking = self._chunk_thinking(chunk)
+            if thinking:
+                delta = self._thinking_delta(thinking, previous_thinking)
+                previous_thinking = thinking
+                if delta:
+                    yield ChatStreamEvent("thinking", delta)
             text = self._chunk_text(chunk)
             if not text:
                 continue
-            chunks.append(text)
-            yield text
-        self._append_chat_history(message, "".join(chunks))
+            answer_chunks.append(text)
+            yield ChatStreamEvent("answer", text)
+        self._append_chat_history(message, "".join(answer_chunks))
 
     def _append_chat_history(self, message: str, output: str) -> None:
         self.chat_history.extend(
@@ -125,6 +143,29 @@ class ReiAgent:
             value = chunk.get("output")
             return "" if value is None else str(value)
         return str(chunk)
+
+    def _chunk_thinking(self, chunk: Any) -> str:
+        if not isinstance(chunk, dict):
+            return ""
+        return self._thinking_value(chunk)
+
+    def _thinking_value(self, value: Any) -> str:
+        if not isinstance(value, dict):
+            return ""
+        for key, item in value.items():
+            normalized = key.lower().replace("-", "_")
+            if normalized in ("thinking", "reasoning", "reasoning_content", "reasoningcontent"):
+                return "" if item is None else str(item)
+        for item in value.values():
+            nested = self._thinking_value(item)
+            if nested:
+                return nested
+        return ""
+
+    def _thinking_delta(self, current: str, previous: str) -> str:
+        if current.startswith(previous):
+            return current[len(previous) :]
+        return current
 
 
 def _import_structured_tool() -> Any:

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from typing import TextIO
 
-from rei.agent import ReiAgent
+from rei.agent import ChatStreamEvent, ReiAgent
 from rei.commands import CommandRegistry
 from rei.settings import Settings
 
@@ -68,6 +68,9 @@ class _ChatCommand:
             print("usage: /chat PROMPT", file=stderr)
             return 2
         prompt = " ".join(args)
+        if hasattr(self.agent, "stream_chat_events"):
+            print_chat_stream_events(self.agent.stream_chat_events(prompt), stdout)
+            return 0
         if hasattr(self.agent, "stream_chat"):
             for chunk in self.agent.stream_chat(prompt):
                 print(chunk, end="", file=stdout)
@@ -96,3 +99,23 @@ class _ModelsCommand:
         for model_id in self.models_service.list_model_ids():
             print(model_id, file=stdout)
         return 0
+
+
+def print_chat_stream_events(events, stdout: TextIO) -> None:
+    thinking_started = False
+    answer_started = False
+    for event in events:
+        if event.kind == "thinking":
+            if not thinking_started:
+                print("=== thinking ===", file=stdout)
+                thinking_started = True
+            print(event.text, end="", file=stdout)
+        elif event.kind == "answer":
+            if not answer_started:
+                if thinking_started:
+                    print(file=stdout)
+                print("=== answer ===", file=stdout)
+                answer_started = True
+            print(event.text, end="", file=stdout)
+    if thinking_started or answer_started:
+        print(file=stdout)

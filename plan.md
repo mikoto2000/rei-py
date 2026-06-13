@@ -49,7 +49,7 @@
 - [x] `/model MODEL` で chat model を切り替える。
 - [x] `/models` で OpenAI 互換 API の model list を表示する。
 - [x] chat response の streaming 表示を実装する。
-- [ ] reasoning / thinking metadata の差分表示を実装する。
+- [x] reasoning / thinking metadata の差分表示を実装する。
 - [ ] inline file attachment 相当を設計して実装する。
 - [ ] chat timeout とキャンセル処理を追加する。
 - [ ] chat エラー時の root cause 整形を Java 版に寄せる。

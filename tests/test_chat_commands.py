@@ -1,6 +1,7 @@
 import io
 import unittest
 
+from rei.agent import ChatStreamEvent
 from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, register_chat_commands
 from rei.commands import CommandRegistry
 
@@ -50,6 +51,21 @@ class ChatCommandsTest(unittest.TestCase):
 
         self.assertEqual(0, exit_code)
         self.assertEqual("ab\n", stdout.getvalue())
+
+    def test_chat_command_prints_thinking_before_answer(self):
+        class ThinkingAgent:
+            def stream_chat_events(self, message):
+                yield ChatStreamEvent("thinking", "考え中")
+                yield ChatStreamEvent("answer", "答え")
+
+        registry = CommandRegistry()
+        register_chat_commands(registry, ThinkingAgent(), ModelHolder("model-a"))
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/chat hello", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("=== thinking ===\n考え中\n=== answer ===\n答え\n", stdout.getvalue())
 
     def test_model_command_prints_current_model(self):
         registry = CommandRegistry()
