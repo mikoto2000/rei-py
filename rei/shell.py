@@ -4,6 +4,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import time, datetime
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TextIO
 
@@ -11,11 +12,18 @@ from rei.agent import ReiAgent
 from rei.commands import CommandRegistry
 
 
+def package_version() -> str:
+    try:
+        return version("rei")
+    except PackageNotFoundError:
+        return "v0.1.0"
+
+
 @dataclass
 class Shell:
     agent: ReiAgent
     model_name: str
-    version: str = "v0.1.0"
+    version: str = package_version()
     clock: Callable[[], time] = lambda: datetime.now().time()
     command_registry: CommandRegistry | None = None
     history_path: Path | None = Path(".rei/history")

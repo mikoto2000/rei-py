@@ -5,7 +5,7 @@ from datetime import time
 from pathlib import Path
 
 from rei.commands import CommandRegistry
-from rei.shell import Shell, format_user_input
+from rei.shell import Shell, format_user_input, package_version
 
 
 class FakeAgent:
@@ -63,6 +63,11 @@ class ShellTest(unittest.TestCase):
         shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
 
         self.assertIn("v-test", stdout.getvalue())
+
+    def test_default_version_comes_from_package_metadata(self):
+        shell = make_shell()
+
+        self.assertEqual(package_version(), shell.version)
 
     def test_paste_reads_until_single_dot_and_sends_block_to_chat(self):
         agent = FakeAgent()
