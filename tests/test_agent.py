@@ -59,6 +59,18 @@ class FakeThinkingStreamingExecutor(FakeExecutor):
         yield {"output": "答え"}
 
 
+class FakeConversationHistoryRepository:
+    def __init__(self):
+        self.user_messages = []
+        self.assistant_messages = []
+
+    def append_user_message(self, conversation_id, content, *, timestamp_ms):
+        self.user_messages.append((conversation_id, content, timestamp_ms))
+
+    def append_assistant_message(self, conversation_id, content, *, timestamp_ms):
+        self.assistant_messages.append((conversation_id, content, timestamp_ms))
+
+
 class AgentTest(unittest.TestCase):
     def test_build_langchain_tools_exposes_rei_tool_names(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
@@ -145,6 +157,23 @@ class AgentTest(unittest.TestCase):
             [{"role": "human", "content": "second"}, {"role": "ai", "content": "answer: second"}],
             agent.chat_history,
         )
+
+    def test_rei_agent_persists_chat_history_to_repository(self):
+        executor = FakeExecutor(agent="agent", tools=[])
+        repository = FakeConversationHistoryRepository()
+        timestamps = iter([1000, 1001])
+        agent = ReiAgent(
+            executor=executor,
+            max_messages=4,
+            conversation_id="conversation-1",
+            conversation_history_repository=repository,
+            timestamp_ms_factory=lambda: next(timestamps),
+        )
+
+        self.assertEqual("answer: hello", agent.chat("hello"))
+
+        self.assertEqual([("conversation-1", "hello", 1000)], repository.user_messages)
+        self.assertEqual([("conversation-1", "answer: hello", 1001)], repository.assistant_messages)
 
     def test_rei_agent_streams_chunks_and_persists_combined_answer(self):
         executor = FakeStreamingExecutor(agent="agent", tools=[])

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -88,6 +90,9 @@ class ReiAgent:
     executor: Any
     max_messages: int
     chat_history: list[dict[str, str]] = field(default_factory=list)
+    conversation_id: str = "default"
+    conversation_history_repository: Any | None = None
+    timestamp_ms_factory: Callable[[], int] = lambda: int(time.time() * 1000)
 
     def chat(self, message: str) -> str:
         response = self.executor.invoke(
@@ -128,6 +133,17 @@ class ReiAgent:
         self._append_chat_history(message, "".join(answer_chunks))
 
     def _append_chat_history(self, message: str, output: str) -> None:
+        if self.conversation_history_repository is not None:
+            self.conversation_history_repository.append_user_message(
+                self.conversation_id,
+                message,
+                timestamp_ms=self.timestamp_ms_factory(),
+            )
+            self.conversation_history_repository.append_assistant_message(
+                self.conversation_id,
+                output,
+                timestamp_ms=self.timestamp_ms_factory(),
+            )
         self.chat_history.extend(
             [
                 {"role": "human", "content": message},
