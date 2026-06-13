@@ -62,7 +62,7 @@
 - [x] repository 層のテスト用 temporary DB fixture を追加する。
 - [x] SQLite connection / transaction helper を追加する。
 - [x] DB ロック、破損、schema 不一致時のエラー方針を決める。
-- [ ] Java 版の datasource 設定に対応する Python 設定を追加する。
+- [x] Java 版の datasource 設定に対応する Python 設定を追加する。
 
 ## Phase 5: 会話履歴と Memory
 

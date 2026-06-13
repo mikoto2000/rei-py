@@ -1,5 +1,10 @@
 spring:
   ai:
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: always
     openai:
       base-url: http://localhost:11434
       api-key: dummy-key

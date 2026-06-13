@@ -21,6 +21,7 @@ class Settings:
     chat_model: str
     temperature: float
     chat_memory_max_messages: int
+    chat_memory_initialize_schema: str
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -65,6 +66,15 @@ class Settings:
                     "REI_CHAT_MEMORY_MAX_MESSAGES",
                     config,
                     "rei.core.chat-memory-max-messages",
+                ),
+            ),
+            chat_memory_initialize_schema=_required_string(
+                "REI_CHAT_MEMORY_INITIALIZE_SCHEMA",
+                _env_or_config(
+                    source,
+                    "REI_CHAT_MEMORY_INITIALIZE_SCHEMA",
+                    config,
+                    "spring.ai.chat.memory.repository.jdbc.initialize-schema",
                 ),
             ),
         )
