@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 from typing import TextIO
 
 from rei.agent import ReiAgent
 from rei.commands import CommandRegistry
+from rei.settings import Settings
 
 
 @dataclass
@@ -18,9 +21,42 @@ class ModelHolder:
         self.current_model = model
 
 
-def register_chat_commands(registry: CommandRegistry, agent: ReiAgent, model_holder: ModelHolder) -> None:
+class ModelsClient(Protocol):
+    def list_models(self) -> list[str]:
+        pass
+
+
+@dataclass(frozen=True)
+class OpenAiCompatibleModelsService:
+    client_factory: Callable[[], ModelsClient]
+
+    def list_model_ids(self) -> list[str]:
+        return sorted(self.client_factory().list_models())
+
+
+@dataclass(frozen=True)
+class OpenAiModelsClient:
+    settings: Settings
+
+    def list_models(self) -> list[str]:
+        try:
+            from openai import OpenAI
+        except ModuleNotFoundError as error:
+            raise RuntimeError("openai is not installed. Install rei dependencies first.") from error
+        client = OpenAI(api_key=self.settings.openai_api_key, base_url=self.settings.openai_base_url)
+        return [model.id for model in client.models.list().data]
+
+
+def register_chat_commands(
+    registry: CommandRegistry,
+    agent: ReiAgent,
+    model_holder: ModelHolder,
+    models_service: OpenAiCompatibleModelsService | None = None,
+) -> None:
     registry.register("chat", "Chat with AI", _ChatCommand(agent).run)
     registry.register("model", "使用する chat モデルを確認・指定します", _ModelCommand(model_holder).run)
+    if models_service is not None:
+        registry.register("models", "OpenAI 互換 API で利用可能なモデル一覧を表示します", _ModelsCommand(models_service).run)
 
 
 @dataclass(frozen=True)
@@ -43,4 +79,14 @@ class _ModelCommand:
         if args:
             self.model_holder.set(args[0])
         print(self.model_holder.get(), file=stdout)
+        return 0
+
+
+@dataclass(frozen=True)
+class _ModelsCommand:
+    models_service: OpenAiCompatibleModelsService
+
+    def run(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        for model_id in self.models_service.list_model_ids():
+            print(model_id, file=stdout)
         return 0

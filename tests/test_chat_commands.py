@@ -1,7 +1,7 @@
 import io
 import unittest
 
-from rei.chat_commands import ModelHolder, register_chat_commands
+from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, register_chat_commands
 from rei.commands import CommandRegistry
 
 
@@ -48,6 +48,25 @@ class ChatCommandsTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual("model-b", model_holder.get())
         self.assertEqual("model-b\n", stdout.getvalue())
+
+    def test_models_command_prints_available_model_ids(self):
+        class FakeClient:
+            def list_models(self):
+                return ["model-b", "model-a"]
+
+        registry = CommandRegistry()
+        register_chat_commands(
+            registry,
+            FakeAgent(),
+            ModelHolder("model-a"),
+            models_service=OpenAiCompatibleModelsService(lambda: FakeClient()),
+        )
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/models", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("model-a\nmodel-b\n", stdout.getvalue())
 
 
 if __name__ == "__main__":
