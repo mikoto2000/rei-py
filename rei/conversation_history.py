@@ -52,6 +52,23 @@ class ConversationHistoryRepository:
             for row in reversed(rows)
         ]
 
+    def find_recent_chat_history(self, *, limit: int) -> list[dict[str, str]]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT content, type
+                FROM SPRING_AI_CHAT_MEMORY
+                WHERE type IN ('USER', 'ASSISTANT')
+                ORDER BY timestamp DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [
+            {"role": _chat_role(row[1]), "content": row[0]}
+            for row in reversed(rows)
+        ]
+
     def _append_message(self, conversation_id: str, content: str, message_type: str, timestamp_ms: int) -> None:
         with self.connection_factory.transaction() as connection:
             connection.execute(
@@ -61,3 +78,7 @@ class ConversationHistoryRepository:
                 """,
                 (conversation_id, content, message_type, timestamp_ms),
             )
+
+
+def _chat_role(message_type: str) -> str:
+    return "human" if message_type == "USER" else "ai"

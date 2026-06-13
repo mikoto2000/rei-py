@@ -39,6 +39,25 @@ class ConversationHistoryRepositoryTest(unittest.TestCase):
         self.assertEqual(["old", "new"], [snippet.content for snippet in snippets])
         self.assertEqual(["c1", "c2"], [snippet.conversation_id for snippet in snippets])
 
+    def test_find_recent_chat_history_returns_langchain_roles_oldest_first(self):
+        with temporary_sqlite_database() as database:
+            repository = ConversationHistoryRepository(database.factory)
+            repository.initialize_schema()
+            repository.append_user_message("c1", "old", timestamp_ms=1000)
+            repository.append_assistant_message("c1", "old answer", timestamp_ms=1001)
+            repository.append_user_message("c1", "new", timestamp_ms=2000)
+            repository.append_assistant_message("c1", "new answer", timestamp_ms=2001)
+
+            history = repository.find_recent_chat_history(limit=2)
+
+        self.assertEqual(
+            [
+                {"role": "human", "content": "new"},
+                {"role": "ai", "content": "new answer"},
+            ],
+            history,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
