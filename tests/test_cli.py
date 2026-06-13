@@ -84,6 +84,7 @@ class CliTest(unittest.TestCase):
             temperature=0.7,
             chat_memory_max_messages=10,
             chat_memory_initialize_schema="always",
+            memory_enabled=True,
         )
         with tempfile.TemporaryDirectory() as tmpdir:
             paths = ReiPaths(Path(tmpdir))
@@ -117,6 +118,7 @@ class CliTest(unittest.TestCase):
             temperature=0.7,
             chat_memory_max_messages=2,
             chat_memory_initialize_schema="always",
+            memory_enabled=True,
         )
         with tempfile.TemporaryDirectory() as tmpdir:
             paths = ReiPaths(Path(tmpdir))
@@ -156,6 +158,33 @@ class CliTest(unittest.TestCase):
             ],
             agent.chat_history,
         )
+
+    def test_create_agent_does_not_persist_when_memory_is_disabled(self):
+        class FakeExecutor:
+            def invoke(self, payload):
+                return {"output": "answer"}
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=False,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = ReiPaths(Path(tmpdir))
+            agent = create_agent(
+                settings=settings,
+                paths=paths,
+                executor_factory=lambda settings, system_prompt: FakeExecutor(),
+                system_prompt_loader=lambda: "system",
+            )
+
+            self.assertEqual("answer", agent.chat("hello"))
+
+            self.assertFalse(paths.memory_db_path().exists())
 
     def test_main_requires_prompt(self):
         stderr = io.StringIO()

@@ -22,6 +22,7 @@ class Settings:
     temperature: float
     chat_memory_max_messages: int
     chat_memory_initialize_schema: str
+    memory_enabled: bool
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -76,6 +77,10 @@ class Settings:
                     config,
                     "spring.ai.chat.memory.repository.jdbc.initialize-schema",
                 ),
+            ),
+            memory_enabled=_bool_setting(
+                "REI_MEMORY_ENABLED",
+                _env_or_config(source, "REI_MEMORY_ENABLED", config, "rei.memory.enabled"),
             ),
         )
 
@@ -180,3 +185,12 @@ def _int_setting(name: str, value: str) -> int:
         return int(value)
     except (TypeError, ValueError) as error:
         raise SettingsError(f"{name} must be an integer: {value}") from error
+
+
+def _bool_setting(name: str, value: str) -> bool:
+    normalized = str(value).strip().lower()
+    if normalized in ("true", "1", "yes", "on"):
+        return True
+    if normalized in ("false", "0", "no", "off"):
+        return False
+    raise SettingsError(f"{name} must be a boolean: {value}")

@@ -19,3 +19,5 @@ rei:
   core:
     system-prompt: classpath:/system_prompt.md
     chat-memory-max-messages: 100
+  memory:
+    enabled: true

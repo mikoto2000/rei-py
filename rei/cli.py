@@ -34,10 +34,13 @@ def create_agent(
 ) -> ReiAgent:
     resolved_settings = settings or Settings.from_env()
     resolved_paths = paths or ReiPaths()
-    repository = ConversationHistoryRepository(SqliteConnectionFactory(resolved_paths.memory_db_path()))
-    if resolved_settings.chat_memory_initialize_schema == "always":
-        repository.initialize_schema()
-    chat_history = repository.find_recent_chat_history(limit=resolved_settings.chat_memory_max_messages)
+    repository = None
+    chat_history = []
+    if resolved_settings.memory_enabled:
+        repository = ConversationHistoryRepository(SqliteConnectionFactory(resolved_paths.memory_db_path()))
+        if resolved_settings.chat_memory_initialize_schema == "always":
+            repository.initialize_schema()
+        chat_history = repository.find_recent_chat_history(limit=resolved_settings.chat_memory_max_messages)
     executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,

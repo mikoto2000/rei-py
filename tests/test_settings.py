@@ -15,6 +15,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(0.3, settings.temperature)
         self.assertEqual(100, settings.chat_memory_max_messages)
         self.assertEqual("always", settings.chat_memory_initialize_schema)
+        self.assertTrue(settings.memory_enabled)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -25,6 +26,7 @@ class SettingsTest(unittest.TestCase):
                 "REI_CHAT_TEMPERATURE": "0.7",
                 "REI_CHAT_MEMORY_MAX_MESSAGES": "12",
                 "REI_CHAT_MEMORY_INITIALIZE_SCHEMA": "never",
+                "REI_MEMORY_ENABLED": "false",
             }
         )
 
@@ -34,6 +36,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(0.7, settings.temperature)
         self.assertEqual(12, settings.chat_memory_max_messages)
         self.assertEqual("never", settings.chat_memory_initialize_schema)
+        self.assertFalse(settings.memory_enabled)
 
     def test_env_base_url_without_path_is_normalized_for_openai_sdk(self):
         settings = Settings.from_env({"REI_OPENAI_BASE_URL": "http://localhost:11434"})
@@ -84,6 +87,8 @@ class SettingsTest(unittest.TestCase):
                         "        options:",
                         "          model: configured-model",
                         "rei:",
+                        "  memory:",
+                        "    enabled: false",
                         "  core:",
                         "    chat-memory-max-messages: 42",
                     ]
@@ -97,6 +102,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("configured-model", settings.chat_model)
         self.assertEqual(42, settings.chat_memory_max_messages)
         self.assertEqual("never", settings.chat_memory_initialize_schema)
+        self.assertFalse(settings.memory_enabled)
 
     def test_environment_variables_override_application_yaml(self):
         with tempfile.TemporaryDirectory() as tmpdir:

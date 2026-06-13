@@ -68,7 +68,7 @@
 
 - [x] 会話履歴を `.rei/memory.db` に保存する。
 - [x] LangChain agent へ永続化済み会話履歴を注入する。
-- [ ] `rei.memory.enabled` を実装する。
+- [x] `rei.memory.enabled` を実装する。
 - [ ] Memory model: `Memory`, `MemoryScope`, `MemoryStatus`, `MemoryType` を移植する。
 - [ ] `MemoryService` を移植する。
 - [ ] `SensitiveInfoDetector` を移植する。

@@ -101,6 +101,7 @@ class AgentTest(unittest.TestCase):
             temperature=0.7,
             chat_memory_max_messages=10,
             chat_memory_initialize_schema="always",
+            memory_enabled=True,
         )
         created_models = []
         created_agents = []
