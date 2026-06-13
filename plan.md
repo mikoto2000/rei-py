@@ -44,9 +44,9 @@
 
 ## Phase 3: Chat とモデル管理
 
-- [ ] `/chat` コマンドを明示的に実装する。
-- [ ] `/model` で現在の chat model を表示する。
-- [ ] `/model MODEL` で chat model を切り替える。
+- [x] `/chat` コマンドを明示的に実装する。
+- [x] `/model` で現在の chat model を表示する。
+- [x] `/model MODEL` で chat model を切り替える。
 - [ ] `/models` で OpenAI 互換 API の model list を表示する。
 - [ ] chat response の streaming 表示を実装する。
 - [ ] reasoning / thinking metadata の差分表示を実装する。

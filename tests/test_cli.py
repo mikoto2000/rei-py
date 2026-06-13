@@ -1,7 +1,8 @@
 import io
 import unittest
 
-from rei.cli import main
+from rei.chat_commands import ModelHolder
+from rei.cli import create_command_registry, main
 from rei.settings import SettingsError
 
 
@@ -56,6 +57,17 @@ class CliTest(unittest.TestCase):
         self.assertTrue(created["ran"])
         self.assertEqual("test-model", created["model_name"])
         self.assertIsNotNone(created["command_registry"])
+
+    def test_create_command_registry_registers_chat_and_model_commands(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        registry = create_command_registry(FakeAgent(), ModelHolder("model-a"))
+        stdout = io.StringIO()
+
+        self.assertEqual(0, registry.dispatch("/model", stdout=stdout, stderr=io.StringIO()))
+        self.assertEqual("model-a\n", stdout.getvalue())
 
     def test_main_requires_prompt(self):
         stderr = io.StringIO()

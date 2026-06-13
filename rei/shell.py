@@ -23,7 +23,7 @@ def package_version() -> str:
 @dataclass
 class Shell:
     agent: ReiAgent
-    model_name: str
+    model_name: str | Callable[[], str]
     version: str = package_version()
     clock: Callable[[], time] = lambda: datetime.now().time()
     command_registry: CommandRegistry | None = None
@@ -87,7 +87,8 @@ class Shell:
             print(f"[error] {error}", file=stderr)
 
     def prompt(self) -> str:
-        return f"{self.clock().strftime('%H:%M')} {self.model_name}> "
+        model_name = self.model_name() if callable(self.model_name) else self.model_name
+        return f"{self.clock().strftime('%H:%M')} {model_name}> "
 
     def _read_paste_block(self, input_func: Callable[[str], str]) -> str:
         lines: list[str] = []

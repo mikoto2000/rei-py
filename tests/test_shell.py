@@ -5,6 +5,7 @@ from datetime import time
 from pathlib import Path
 
 from rei.commands import CommandRegistry
+from rei.chat_commands import ModelHolder, register_chat_commands
 from rei.shell import Shell, format_user_input, package_version
 
 
@@ -167,6 +168,24 @@ class ShellTest(unittest.TestCase):
         shell = make_shell(clock=lambda: time(9, 5))
 
         self.assertEqual("09:05 test-model> ", shell.prompt())
+
+    def test_prompt_uses_callable_model_name(self):
+        model_holder = ModelHolder("model-a")
+        shell = make_shell(model_name=model_holder.get, clock=lambda: time(9, 5))
+        model_holder.set("model-b")
+
+        self.assertEqual("09:05 model-b> ", shell.prompt())
+
+    def test_model_command_updates_later_prompt(self):
+        model_holder = ModelHolder("model-a")
+        registry = CommandRegistry()
+        register_chat_commands(registry, FakeAgent(), model_holder)
+        shell = make_shell(model_name=model_holder.get, command_registry=registry, clock=lambda: time(9, 5))
+        inputs = iter(["/model model-b", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual("09:05 model-b> ", shell.prompt())
 
     def test_format_user_input_matches_java_shape(self):
         self.assertEqual("\n┌ User\nhello\nworld\n└\n\n", format_user_input("hello\nworld"))

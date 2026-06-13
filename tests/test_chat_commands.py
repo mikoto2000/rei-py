@@ -1,0 +1,54 @@
+import io
+import unittest
+
+from rei.chat_commands import ModelHolder, register_chat_commands
+from rei.commands import CommandRegistry
+
+
+class FakeAgent:
+    def __init__(self):
+        self.messages = []
+
+    def chat(self, message):
+        self.messages.append(message)
+        return f"answer: {message}"
+
+
+class ChatCommandsTest(unittest.TestCase):
+    def test_chat_command_sends_arguments_to_agent(self):
+        registry = CommandRegistry()
+        agent = FakeAgent()
+        register_chat_commands(registry, agent, ModelHolder("model-a"))
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/chat hello rei", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(["hello rei"], agent.messages)
+        self.assertEqual("answer: hello rei\n", stdout.getvalue())
+
+    def test_model_command_prints_current_model(self):
+        registry = CommandRegistry()
+        register_chat_commands(registry, FakeAgent(), ModelHolder("model-a"))
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/model", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("model-a\n", stdout.getvalue())
+
+    def test_model_command_updates_current_model(self):
+        registry = CommandRegistry()
+        model_holder = ModelHolder("model-a")
+        register_chat_commands(registry, FakeAgent(), model_holder)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/model model-b", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("model-b", model_holder.get())
+        self.assertEqual("model-b\n", stdout.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
