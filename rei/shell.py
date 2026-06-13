@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TextIO
 
 from rei.agent import ReiAgent
-from rei.chat_errors import build_chat_error_message
+from rei.chat_errors import build_chat_error_message, is_chat_cancellation, is_chat_timeout
 from rei.chat_commands import print_chat_stream_events
 from rei.commands import CommandRegistry
 from rei.inline_attachments import InlineAttachmentResolver
@@ -105,7 +105,13 @@ class Shell:
                 return
             print(self.agent.chat(prompt), file=stdout)
             self._notify_completion()
-        except Exception as error:
+        except BaseException as error:
+            if is_chat_cancellation(error):
+                print("[cancelled]", file=stderr)
+                return
+            if is_chat_timeout(error):
+                print("[error] 回答の取得がタイムアウトしました", file=stderr)
+                return
             print(f"[error] {build_chat_error_message(error)}", file=stderr)
 
     def prompt(self) -> str:

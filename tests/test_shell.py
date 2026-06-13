@@ -111,6 +111,32 @@ class ShellTest(unittest.TestCase):
 
         self.assertEqual([], calls)
 
+    def test_normal_input_formats_chat_timeout(self):
+        class FailingAgent:
+            def chat(self, message):
+                raise TimeoutError()
+
+        shell = make_shell(agent=FailingAgent())
+        inputs = iter(["hello", "/exit"])
+        stderr = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual("[error] 回答の取得がタイムアウトしました\n", stderr.getvalue())
+
+    def test_normal_input_formats_chat_cancellation(self):
+        class FailingAgent:
+            def chat(self, message):
+                raise KeyboardInterrupt()
+
+        shell = make_shell(agent=FailingAgent())
+        inputs = iter(["hello", "/exit"])
+        stderr = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual("[cancelled]\n", stderr.getvalue())
+
     def test_quit_exits_loop(self):
         shell = make_shell()
         inputs = iter(["/quit"])
