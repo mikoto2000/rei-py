@@ -2,6 +2,7 @@ import io
 import unittest
 
 from rei.cli import main
+from rei.settings import SettingsError
 
 
 class CliTest(unittest.TestCase):
@@ -74,6 +75,18 @@ class CliTest(unittest.TestCase):
 
         self.assertEqual(1, exit_code)
         self.assertEqual("[error] 404 page not found\n", stderr.getvalue())
+
+    def test_main_reports_agent_creation_settings_error_without_traceback(self):
+        stderr = io.StringIO()
+
+        exit_code = main(
+            ["hello"],
+            agent_factory=lambda: (_ for _ in ()).throw(SettingsError("bad config")),
+            stderr=stderr,
+        )
+
+        self.assertEqual(1, exit_code)
+        self.assertEqual("[error] bad config\n", stderr.getvalue())
 
 
 if __name__ == "__main__":

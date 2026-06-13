@@ -10,6 +10,10 @@ from urllib.parse import urlsplit, urlunsplit
 import yaml
 
 
+class SettingsError(ValueError):
+    pass
+
+
 @dataclass(frozen=True)
 class Settings:
     openai_base_url: str
@@ -32,29 +36,36 @@ class Settings:
         config = load_application_config(cwd=cwd)
         return cls(
             openai_base_url=_normalize_openai_base_url(
-                _env_or_config(source, "REI_OPENAI_BASE_URL", config, "spring.ai.openai.base-url")
+                _required_string(
+                    "REI_OPENAI_BASE_URL",
+                    _env_or_config(source, "REI_OPENAI_BASE_URL", config, "spring.ai.openai.base-url"),
+                )
             ),
-            openai_api_key=_env_or_config(
-                source, "REI_OPENAI_API_KEY", config, "spring.ai.openai.api-key"
+            openai_api_key=_required_string(
+                "REI_OPENAI_API_KEY",
+                _env_or_config(source, "REI_OPENAI_API_KEY", config, "spring.ai.openai.api-key"),
             ),
-            chat_model=_env_or_config(
-                source, "REI_OPENAI_CHAT_MODEL", config, "spring.ai.openai.chat.options.model"
+            chat_model=_required_string(
+                "REI_OPENAI_CHAT_MODEL",
+                _env_or_config(source, "REI_OPENAI_CHAT_MODEL", config, "spring.ai.openai.chat.options.model"),
             ),
-            temperature=float(
+            temperature=_float_setting(
+                "REI_CHAT_TEMPERATURE",
                 _env_or_config(
                     source,
                     "REI_CHAT_TEMPERATURE",
                     config,
                     "spring.ai.openai.chat.options.temperature",
-                )
+                ),
             ),
-            chat_memory_max_messages=int(
+            chat_memory_max_messages=_int_setting(
+                "REI_CHAT_MEMORY_MAX_MESSAGES",
                 _env_or_config(
                     source,
                     "REI_CHAT_MEMORY_MAX_MESSAGES",
                     config,
                     "rei.core.chat-memory-max-messages",
-                )
+                ),
             ),
         )
 
@@ -139,3 +150,23 @@ def _normalize_openai_base_url(base_url: str) -> str:
     if parsed.scheme and parsed.netloc and parsed.path in ("", "/"):
         return urlunsplit((parsed.scheme, parsed.netloc, "/v1", parsed.query, parsed.fragment))
     return stripped
+
+
+def _required_string(name: str, value: str) -> str:
+    if value is None or not str(value).strip():
+        raise SettingsError(f"{name} must not be blank")
+    return str(value)
+
+
+def _float_setting(name: str, value: str) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError) as error:
+        raise SettingsError(f"{name} must be a number: {value}") from error
+
+
+def _int_setting(name: str, value: str) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError) as error:
+        raise SettingsError(f"{name} must be an integer: {value}") from error

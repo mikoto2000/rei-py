@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rei.settings import Settings, load_application_config, load_system_prompt
+from rei.settings import Settings, SettingsError, load_application_config, load_system_prompt
 
 
 class SettingsTest(unittest.TestCase):
@@ -41,6 +41,18 @@ class SettingsTest(unittest.TestCase):
         settings = Settings.from_env({"REI_OPENAI_BASE_URL": "http://localhost:11434/openai/v1"})
 
         self.assertEqual("http://localhost:11434/openai/v1", settings.openai_base_url)
+
+    def test_invalid_temperature_reports_settings_error(self):
+        with self.assertRaisesRegex(SettingsError, "REI_CHAT_TEMPERATURE"):
+            Settings.from_env({"REI_CHAT_TEMPERATURE": "hot"})
+
+    def test_invalid_chat_memory_limit_reports_settings_error(self):
+        with self.assertRaisesRegex(SettingsError, "REI_CHAT_MEMORY_MAX_MESSAGES"):
+            Settings.from_env({"REI_CHAT_MEMORY_MAX_MESSAGES": "many"})
+
+    def test_blank_chat_model_reports_settings_error(self):
+        with self.assertRaisesRegex(SettingsError, "REI_OPENAI_CHAT_MODEL"):
+            Settings.from_env({"REI_OPENAI_CHAT_MODEL": ""})
 
     def test_load_application_config_reads_packaged_default(self):
         config = load_application_config()

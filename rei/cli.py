@@ -52,7 +52,11 @@ def main(
     except SystemExit as error:
         return int(error.code)
 
-    agent = agent_factory()
+    try:
+        agent = agent_factory()
+    except Exception as error:
+        print(f"[error] {error}", file=stderr)
+        return 1
     if not args.prompt:
         settings = Settings.from_env()
         shell = shell_factory(
