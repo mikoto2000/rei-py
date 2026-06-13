@@ -5,7 +5,7 @@ from datetime import time
 from pathlib import Path
 
 from rei.commands import CommandRegistry
-from rei.shell import Shell
+from rei.shell import Shell, format_user_input
 
 
 class FakeAgent:
@@ -35,6 +35,7 @@ class ShellTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual(["hello"], agent.messages)
         self.assertIn("通常入力は chat として扱います。/exit で終了します。", stdout.getvalue())
+        self.assertIn("┌ User\nhello\n└", stdout.getvalue())
         self.assertIn("answer: hello", stdout.getvalue())
 
     def test_quit_exits_loop(self):
@@ -161,6 +162,9 @@ class ShellTest(unittest.TestCase):
         shell = make_shell(clock=lambda: time(9, 5))
 
         self.assertEqual("09:05 test-model> ", shell.prompt())
+
+    def test_format_user_input_matches_java_shape(self):
+        self.assertEqual("\n┌ User\nhello\nworld\n└\n\n", format_user_input("hello\nworld"))
 
 
 if __name__ == "__main__":

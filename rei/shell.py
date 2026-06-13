@@ -49,21 +49,26 @@ class Shell:
             if text in ("/exit", "/quit"):
                 return 0
             if text == "/help":
+                print(format_user_input(text), end="", file=stdout)
                 self._print_help(stdout)
                 continue
             if text == "/version":
+                print(format_user_input(text), end="", file=stdout)
                 print(self.version, file=stdout)
                 continue
             if text == "/paste":
                 pasted = self._read_paste_block(input_func)
                 if pasted.strip():
+                    print(format_user_input(pasted), end="", file=stdout)
                     self._chat(pasted, stdout, stderr)
                 continue
             if text.startswith("/"):
                 registry = self.command_registry or CommandRegistry()
+                print(format_user_input(text), end="", file=stdout)
                 registry.dispatch(text, stdout=stdout, stderr=stderr)
                 continue
 
+            print(format_user_input(line), end="", file=stdout)
             self._chat(line, stdout, stderr)
 
     def _chat(self, message: str, stdout: TextIO, stderr: TextIO) -> None:
@@ -124,3 +129,10 @@ class Shell:
         with self.history_path.open("a", encoding="utf-8") as history:
             history.write(line)
             history.write("\n")
+
+
+def format_user_input(input_text: str) -> str:
+    lines = ["", "┌ User"]
+    lines.extend(input_text.splitlines())
+    lines.extend(["└", ""])
+    return "\n".join(lines) + "\n"

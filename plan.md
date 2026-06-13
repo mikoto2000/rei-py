@@ -27,7 +27,7 @@
 - [x] `\` 行末継続による複数行入力を実装する。
 - [x] `Ctrl+C` 相当の行キャンセルと `EOF` 終了のテストを追加する。
 - [x] 入力履歴ファイル `.rei/history` を実装する。
-- [ ] Java 版 `formatUserInput` 相当の入力表示を実装する。
+- [x] Java 版 `formatUserInput` 相当の入力表示を実装する。
 - [ ] `/help` で登録済みコマンド一覧を表示する。
 - [ ] `/version` のバージョン取得元を package metadata にする。
 
