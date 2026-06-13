@@ -36,6 +36,7 @@ class Shell:
             if line is None:
                 return 0
 
+            line = self._read_possibly_multiline_input(line, input_func)
             text = line.strip()
             if not text:
                 continue
@@ -75,6 +76,23 @@ class Shell:
             if line is None or line == ".":
                 break
             lines.append(line)
+        return "\n".join(lines)
+
+    def _read_possibly_multiline_input(self, first_line: str, input_func: Callable[[str], str]) -> str:
+        if not first_line.endswith("\\"):
+            return first_line
+
+        lines: list[str] = []
+        line = first_line
+        while line.endswith("\\"):
+            lines.append(line[:-1])
+            try:
+                line = input_func("...> ")
+            except EOFError:
+                return "\n".join(lines)
+            if line is None:
+                return "\n".join(lines)
+        lines.append(line)
         return "\n".join(lines)
 
     def _print_banner(self, stdout: TextIO) -> None:

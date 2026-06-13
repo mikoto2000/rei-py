@@ -64,6 +64,24 @@ class ShellTest(unittest.TestCase):
 
         self.assertEqual(["line 1\nline 2"], agent.messages)
 
+    def test_trailing_backslash_continues_multiline_input(self):
+        agent = FakeAgent()
+        shell = Shell(agent=agent, model_name="test-model")
+        inputs = iter(["line 1\\", "line 2", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual(["line 1\nline 2"], agent.messages)
+
+    def test_multiple_trailing_backslashes_continue_multiline_input(self):
+        agent = FakeAgent()
+        shell = Shell(agent=agent, model_name="test-model")
+        inputs = iter(["line 1\\", "line 2\\", "line 3", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual(["line 1\nline 2\nline 3"], agent.messages)
+
     def test_unknown_slash_command_reports_error(self):
         shell = Shell(agent=FakeAgent(), model_name="test-model")
         inputs = iter(["/missing", "/exit"])
