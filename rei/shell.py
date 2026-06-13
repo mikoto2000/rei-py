@@ -82,6 +82,11 @@ class Shell:
 
     def _chat(self, message: str, stdout: TextIO, stderr: TextIO) -> None:
         try:
+            if hasattr(self.agent, "stream_chat"):
+                for chunk in self.agent.stream_chat(message):
+                    print(chunk, end="", file=stdout)
+                print(file=stdout)
+                return
             print(self.agent.chat(message), file=stdout)
         except Exception as error:
             print(f"[error] {error}", file=stderr)

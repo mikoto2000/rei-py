@@ -91,6 +91,25 @@ class ReiAgent:
             }
         )
         output = response["output"] if isinstance(response, dict) else str(response)
+        self._append_chat_history(message, output)
+        return output
+
+    def stream_chat(self, message: str):
+        chunks: list[str] = []
+        for chunk in self.executor.stream(
+            {
+                "input": message,
+                "chat_history": list(self.chat_history),
+            }
+        ):
+            text = self._chunk_text(chunk)
+            if not text:
+                continue
+            chunks.append(text)
+            yield text
+        self._append_chat_history(message, "".join(chunks))
+
+    def _append_chat_history(self, message: str, output: str) -> None:
         self.chat_history.extend(
             [
                 {"role": "human", "content": message},
@@ -98,7 +117,14 @@ class ReiAgent:
             ]
         )
         self.chat_history = self.chat_history[-self.max_messages :]
-        return output
+
+    def _chunk_text(self, chunk: Any) -> str:
+        if isinstance(chunk, str):
+            return chunk
+        if isinstance(chunk, dict):
+            value = chunk.get("output")
+            return "" if value is None else str(value)
+        return str(chunk)
 
 
 def _import_structured_tool() -> Any:

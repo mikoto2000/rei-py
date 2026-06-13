@@ -67,7 +67,13 @@ class _ChatCommand:
         if not args:
             print("usage: /chat PROMPT", file=stderr)
             return 2
-        print(self.agent.chat(" ".join(args)), file=stdout)
+        prompt = " ".join(args)
+        if hasattr(self.agent, "stream_chat"):
+            for chunk in self.agent.stream_chat(prompt):
+                print(chunk, end="", file=stdout)
+            print(file=stdout)
+            return 0
+        print(self.agent.chat(prompt), file=stdout)
         return 0
 
 

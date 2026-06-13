@@ -17,6 +17,12 @@ class FakeAgent:
         self.messages.append(message)
         return f"answer: {message}"
 
+    def stream_chat(self, message):
+        self.messages.append(message)
+        yield "answer:"
+        yield " "
+        yield message
+
 
 def make_shell(**kwargs):
     defaults = {"agent": FakeAgent(), "model_name": "test-model", "history_path": None}
@@ -38,6 +44,23 @@ class ShellTest(unittest.TestCase):
         self.assertIn("通常入力は chat として扱います。/exit で終了します。", stdout.getvalue())
         self.assertIn("┌ User\nhello\n└", stdout.getvalue())
         self.assertIn("answer: hello", stdout.getvalue())
+
+    def test_normal_input_uses_streaming_when_available(self):
+        class StreamingOnlyAgent:
+            def stream_chat(self, message):
+                yield "a"
+                yield "b"
+
+            def chat(self, message):
+                raise AssertionError("chat should not be called")
+
+        shell = make_shell(agent=StreamingOnlyAgent())
+        inputs = iter(["hello", "/exit"])
+        stdout = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        self.assertIn("ab\n", stdout.getvalue())
 
     def test_quit_exits_loop(self):
         shell = make_shell()

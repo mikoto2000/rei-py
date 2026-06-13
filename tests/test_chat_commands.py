@@ -13,6 +13,12 @@ class FakeAgent:
         self.messages.append(message)
         return f"answer: {message}"
 
+    def stream_chat(self, message):
+        self.messages.append(message)
+        yield "answer:"
+        yield " "
+        yield message
+
 
 class ChatCommandsTest(unittest.TestCase):
     def test_chat_command_sends_arguments_to_agent(self):
@@ -26,6 +32,24 @@ class ChatCommandsTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual(["hello rei"], agent.messages)
         self.assertEqual("answer: hello rei\n", stdout.getvalue())
+
+    def test_chat_command_uses_streaming_when_available(self):
+        class StreamingOnlyAgent:
+            def stream_chat(self, message):
+                yield "a"
+                yield "b"
+
+            def chat(self, message):
+                raise AssertionError("chat should not be called")
+
+        registry = CommandRegistry()
+        register_chat_commands(registry, StreamingOnlyAgent(), ModelHolder("model-a"))
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/chat hello", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("ab\n", stdout.getvalue())
 
     def test_model_command_prints_current_model(self):
         registry = CommandRegistry()

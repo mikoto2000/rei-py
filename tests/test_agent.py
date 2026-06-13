@@ -43,6 +43,14 @@ class FakeExecutor:
         return {"output": f"answer: {payload['input']}"}
 
 
+class FakeStreamingExecutor(FakeExecutor):
+    def stream(self, payload):
+        self.calls.append(payload)
+        yield {"output": "hello"}
+        yield {"output": " "}
+        yield {"output": "rei"}
+
+
 class AgentTest(unittest.TestCase):
     def test_build_langchain_tools_exposes_rei_tool_names(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
@@ -126,6 +134,18 @@ class AgentTest(unittest.TestCase):
         )
         self.assertEqual(
             [{"role": "human", "content": "second"}, {"role": "ai", "content": "answer: second"}],
+            agent.chat_history,
+        )
+
+    def test_rei_agent_streams_chunks_and_persists_combined_answer(self):
+        executor = FakeStreamingExecutor(agent="agent", tools=[])
+        agent = ReiAgent(executor=executor, max_messages=4)
+
+        self.assertEqual(["hello", " ", "rei"], list(agent.stream_chat("hello")))
+
+        self.assertEqual([], executor.calls[0]["chat_history"])
+        self.assertEqual(
+            [{"role": "human", "content": "hello"}, {"role": "ai", "content": "hello rei"}],
             agent.chat_history,
         )
 
