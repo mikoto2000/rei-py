@@ -9,6 +9,8 @@ from rei.agent import ReiAgent, build_agent_executor
 from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, OpenAiModelsClient, register_chat_commands
 from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
+from rei.conversation_history import ConversationHistoryRepository
+from rei.database import SqliteConnectionFactory
 from rei.paths import ReiPaths
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
@@ -23,10 +25,24 @@ class _ArgumentParser(argparse.ArgumentParser):
         super()._print_message(message, self._stderr)
 
 
-def create_agent() -> ReiAgent:
-    settings = Settings.from_env()
-    executor = build_agent_executor(settings, load_system_prompt())
-    return ReiAgent(executor=executor, max_messages=settings.chat_memory_max_messages)
+def create_agent(
+    *,
+    settings: Settings | None = None,
+    paths: ReiPaths | None = None,
+    executor_factory: Callable[[Settings, str], object] = build_agent_executor,
+    system_prompt_loader: Callable[[], str] = load_system_prompt,
+) -> ReiAgent:
+    resolved_settings = settings or Settings.from_env()
+    resolved_paths = paths or ReiPaths()
+    repository = ConversationHistoryRepository(SqliteConnectionFactory(resolved_paths.memory_db_path()))
+    if resolved_settings.chat_memory_initialize_schema == "always":
+        repository.initialize_schema()
+    executor = executor_factory(resolved_settings, system_prompt_loader())
+    return ReiAgent(
+        executor=executor,
+        max_messages=resolved_settings.chat_memory_max_messages,
+        conversation_history_repository=repository,
+    )
 
 
 def create_command_registry(

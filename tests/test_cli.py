@@ -1,9 +1,12 @@
 import io
+import tempfile
 import unittest
+from pathlib import Path
 
 from rei.chat_commands import ModelHolder
-from rei.cli import create_command_registry, main
-from rei.settings import SettingsError
+from rei.cli import create_agent, create_command_registry, main
+from rei.paths import ReiPaths
+from rei.settings import Settings, SettingsError
 
 
 class CliTest(unittest.TestCase):
@@ -68,6 +71,39 @@ class CliTest(unittest.TestCase):
 
         self.assertEqual(0, registry.dispatch("/model", stdout=stdout, stderr=io.StringIO()))
         self.assertEqual("model-a\n", stdout.getvalue())
+
+    def test_create_agent_persists_chat_history_to_memory_db(self):
+        class FakeExecutor:
+            def invoke(self, payload):
+                return {"output": "answer"}
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = ReiPaths(Path(tmpdir))
+            agent = create_agent(
+                settings=settings,
+                paths=paths,
+                executor_factory=lambda settings, system_prompt: FakeExecutor(),
+                system_prompt_loader=lambda: "system",
+            )
+
+            self.assertEqual("answer", agent.chat("hello"))
+
+            import sqlite3
+
+            with sqlite3.connect(paths.memory_db_path()) as connection:
+                rows = connection.execute(
+                    "SELECT content, type FROM SPRING_AI_CHAT_MEMORY ORDER BY timestamp"
+                ).fetchall()
+
+        self.assertEqual([("hello", "USER"), ("answer", "ASSISTANT")], rows)
 
     def test_main_requires_prompt(self):
         stderr = io.StringIO()
