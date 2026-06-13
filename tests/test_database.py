@@ -19,6 +19,31 @@ class SqliteConnectionFactoryTest(unittest.TestCase):
 
             self.assertTrue(db_path.is_file())
 
+    def test_transaction_commits_successful_work(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            factory = SqliteConnectionFactory(Path(tmpdir) / "test.db")
+
+            with factory.transaction() as connection:
+                connection.execute("CREATE TABLE items (name TEXT NOT NULL)")
+                connection.execute("INSERT INTO items (name) VALUES ('first')")
+
+            with factory.connect() as connection:
+                self.assertEqual((1,), connection.execute("SELECT COUNT(*) FROM items").fetchone())
+
+    def test_transaction_rolls_back_failed_work(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            factory = SqliteConnectionFactory(Path(tmpdir) / "test.db")
+            with factory.connect() as connection:
+                connection.execute("CREATE TABLE items (name TEXT NOT NULL)")
+
+            with self.assertRaises(RuntimeError):
+                with factory.transaction() as connection:
+                    connection.execute("INSERT INTO items (name) VALUES ('first')")
+                    raise RuntimeError("boom")
+
+            with factory.connect() as connection:
+                self.assertEqual((0,), connection.execute("SELECT COUNT(*) FROM items").fetchone())
+
 
 class SqliteMigratorTest(unittest.TestCase):
     def test_applies_migrations_once_and_records_versions(self):

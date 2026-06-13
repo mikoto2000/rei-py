@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Iterator
 
 from rei.paths import ReiPaths
 
@@ -15,6 +16,18 @@ class SqliteConnectionFactory:
     def connect(self) -> sqlite3.Connection:
         ReiPaths.ensure_parent_directory_exists(self.db_path)
         return sqlite3.connect(self.db_path)
+
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        connection = self.connect()
+        try:
+            yield connection
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
 
 @dataclass(frozen=True)
