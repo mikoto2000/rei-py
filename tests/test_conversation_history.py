@@ -1,0 +1,44 @@
+import unittest
+
+from rei.conversation_history import ConversationHistoryRepository
+from tests.database_fixtures import temporary_sqlite_database
+
+
+class ConversationHistoryRepositoryTest(unittest.TestCase):
+    def test_appends_messages_to_spring_ai_chat_memory(self):
+        with temporary_sqlite_database() as database:
+            repository = ConversationHistoryRepository(database.factory)
+            repository.initialize_schema()
+
+            repository.append_user_message("conversation-1", "hello", timestamp_ms=1000)
+            repository.append_assistant_message("conversation-1", "answer", timestamp_ms=1001)
+
+            with database.factory.connect() as connection:
+                rows = connection.execute(
+                    "SELECT conversation_id, content, type, timestamp FROM SPRING_AI_CHAT_MEMORY ORDER BY timestamp"
+                ).fetchall()
+
+        self.assertEqual(
+            [
+                ("conversation-1", "hello", "USER", 1000),
+                ("conversation-1", "answer", "ASSISTANT", 1001),
+            ],
+            rows,
+        )
+
+    def test_find_recent_user_messages_returns_user_messages_oldest_first(self):
+        with temporary_sqlite_database() as database:
+            repository = ConversationHistoryRepository(database.factory)
+            repository.initialize_schema()
+            repository.append_user_message("c1", "old", timestamp_ms=1000)
+            repository.append_assistant_message("c1", "assistant", timestamp_ms=1001)
+            repository.append_user_message("c2", "new", timestamp_ms=2000)
+
+            snippets = repository.find_recent_user_messages(cutoff_timestamp_ms=1000, limit=10)
+
+        self.assertEqual(["old", "new"], [snippet.content for snippet in snippets])
+        self.assertEqual(["c1", "c2"], [snippet.conversation_id for snippet in snippets])
+
+
+if __name__ == "__main__":
+    unittest.main()

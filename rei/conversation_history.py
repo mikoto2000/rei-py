@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from rei.database import SqliteConnectionFactory
+
+
+@dataclass(frozen=True)
+class ConversationSnippet:
+    conversation_id: str
+    content: str
+    timestamp_ms: int
+
+
+@dataclass(frozen=True)
+class ConversationHistoryRepository:
+    connection_factory: SqliteConnectionFactory
+
+    def initialize_schema(self) -> None:
+        with self.connection_factory.transaction() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS SPRING_AI_CHAT_MEMORY (
+                    conversation_id TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    timestamp INTEGER NOT NULL
+                )
+                """
+            )
+
+    def append_user_message(self, conversation_id: str, content: str, *, timestamp_ms: int) -> None:
+        self._append_message(conversation_id, content, "USER", timestamp_ms)
+
+    def append_assistant_message(self, conversation_id: str, content: str, *, timestamp_ms: int) -> None:
+        self._append_message(conversation_id, content, "ASSISTANT", timestamp_ms)
+
+    def find_recent_user_messages(self, *, cutoff_timestamp_ms: int, limit: int) -> list[ConversationSnippet]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT conversation_id, content, timestamp
+                FROM SPRING_AI_CHAT_MEMORY
+                WHERE type = 'USER' AND timestamp >= ?
+                ORDER BY timestamp DESC
+                LIMIT ?
+                """,
+                (cutoff_timestamp_ms, limit),
+            ).fetchall()
+        return [
+            ConversationSnippet(conversation_id=row[0], content=row[1], timestamp_ms=row[2])
+            for row in reversed(rows)
+        ]
+
+    def _append_message(self, conversation_id: str, content: str, message_type: str, timestamp_ms: int) -> None:
+        with self.connection_factory.transaction() as connection:
+            connection.execute(
+                """
+                INSERT INTO SPRING_AI_CHAT_MEMORY (conversation_id, content, type, timestamp)
+                VALUES (?, ?, ?, ?)
+                """,
+                (conversation_id, content, message_type, timestamp_ms),
+            )
