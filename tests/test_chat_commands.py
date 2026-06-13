@@ -109,6 +109,34 @@ class ChatCommandsTest(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertEqual("[error] 回答の取得に失敗しました: 404 page not found\n", stderr.getvalue())
 
+    def test_chat_command_formats_timeout(self):
+        class FailingAgent:
+            def stream_chat_events(self, message):
+                raise TimeoutError()
+
+        registry = CommandRegistry()
+        register_chat_commands(registry, FailingAgent(), ModelHolder("model-a"))
+        stderr = io.StringIO()
+
+        exit_code = registry.dispatch("/chat hello", stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual(1, exit_code)
+        self.assertEqual("[error] 回答の取得がタイムアウトしました\n", stderr.getvalue())
+
+    def test_chat_command_formats_cancellation(self):
+        class FailingAgent:
+            def stream_chat_events(self, message):
+                raise KeyboardInterrupt()
+
+        registry = CommandRegistry()
+        register_chat_commands(registry, FailingAgent(), ModelHolder("model-a"))
+        stderr = io.StringIO()
+
+        exit_code = registry.dispatch("/chat hello", stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual(130, exit_code)
+        self.assertEqual("[cancelled]\n", stderr.getvalue())
+
     def test_model_command_prints_current_model(self):
         registry = CommandRegistry()
         register_chat_commands(registry, FakeAgent(), ModelHolder("model-a"))

@@ -6,7 +6,7 @@ from typing import Protocol
 from typing import TextIO
 
 from rei.agent import ChatStreamEvent, ReiAgent
-from rei.chat_errors import build_chat_error_message
+from rei.chat_errors import build_chat_error_message, is_chat_cancellation, is_chat_timeout
 from rei.commands import CommandRegistry
 from rei.inline_attachments import InlineAttachmentResolver
 from rei.settings import Settings
@@ -85,7 +85,13 @@ class _ChatCommand:
                 return 0
             print(self.agent.chat(prompt), file=stdout)
             return 0
-        except Exception as error:
+        except BaseException as error:
+            if is_chat_cancellation(error):
+                print("[cancelled]", file=stderr)
+                return 130
+            if is_chat_timeout(error):
+                print("[error] 回答の取得がタイムアウトしました", file=stderr)
+                return 1
             print(f"[error] {build_chat_error_message(error)}", file=stderr)
             return 1
 
