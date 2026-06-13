@@ -1,0 +1,134 @@
+import unittest
+
+from rei_py.agent import ReiAgent, build_agent_executor, build_langchain_tools
+from rei_py.core_tools import CoreTools
+from rei_py.settings import Settings
+
+
+class FakeStructuredTool:
+    def __init__(self, name, description, func):
+        self.name = name
+        self.description = description
+        self.func = func
+
+    @classmethod
+    def from_function(cls, func, name, description):
+        return cls(name=name, description=description, func=func)
+
+
+class FakePrompt:
+    messages = None
+
+    @classmethod
+    def from_messages(cls, messages):
+        cls.messages = messages
+        return ("prompt", messages)
+
+
+class FakeMessagesPlaceholder:
+    def __init__(self, variable_name, optional=False):
+        self.variable_name = variable_name
+        self.optional = optional
+
+
+class FakeExecutor:
+    def __init__(self, agent, tools, verbose=False):
+        self.agent = agent
+        self.tools = tools
+        self.verbose = verbose
+        self.calls = []
+
+    def invoke(self, payload):
+        self.calls.append(payload)
+        return {"output": f"answer: {payload['input']}"}
+
+
+class AgentTest(unittest.TestCase):
+    def test_build_langchain_tools_exposes_rei_tool_names(self):
+        tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
+
+        self.assertEqual(
+            [
+                "executeExternalProgram",
+                "rollDice",
+                "today",
+                "now",
+                "findFile",
+                "listFile",
+                "grep",
+                "readTextFile",
+                "writeTextFile",
+                "deleteFile",
+                "copyFile",
+                "moveFile",
+            ],
+            [tool.name for tool in tools],
+        )
+
+    def test_build_agent_executor_wires_openai_compatible_model_prompt_and_tools(self):
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+        )
+        created_models = []
+        created_agents = []
+
+        def chat_model_factory(**kwargs):
+            created_models.append(kwargs)
+            return ("llm", kwargs)
+
+        def agent_factory(llm, tools, prompt):
+            created_agents.append((llm, tools, prompt))
+            return ("agent", llm, prompt)
+
+        executor = build_agent_executor(
+            settings,
+            "system prompt",
+            core_tools=CoreTools(),
+            chat_model_factory=chat_model_factory,
+            prompt_cls=FakePrompt,
+            messages_placeholder_cls=FakeMessagesPlaceholder,
+            agent_factory=agent_factory,
+            executor_cls=FakeExecutor,
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIsInstance(executor, FakeExecutor)
+        self.assertEqual(
+            {
+                "base_url": "https://example.test/v1",
+                "api_key": "secret",
+                "model": "gpt-test",
+                "temperature": 0.7,
+                "streaming": True,
+            },
+            created_models[0],
+        )
+        self.assertEqual("system prompt", FakePrompt.messages[0][1])
+        self.assertEqual("chat_history", FakePrompt.messages[1].variable_name)
+        self.assertEqual("agent_scratchpad", FakePrompt.messages[3].variable_name)
+        self.assertEqual(12, len(created_agents[0][1]))
+
+    def test_rei_agent_invokes_executor_with_chat_history_and_trims_it(self):
+        executor = FakeExecutor(agent="agent", tools=[])
+        agent = ReiAgent(executor=executor, max_messages=2)
+
+        self.assertEqual("answer: first", agent.chat("first"))
+        self.assertEqual("answer: second", agent.chat("second"))
+
+        self.assertEqual([], executor.calls[0]["chat_history"])
+        self.assertEqual(
+            [{"role": "human", "content": "first"}, {"role": "ai", "content": "answer: first"}],
+            executor.calls[1]["chat_history"],
+        )
+        self.assertEqual(
+            [{"role": "human", "content": "second"}, {"role": "ai", "content": "answer: second"}],
+            agent.chat_history,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
