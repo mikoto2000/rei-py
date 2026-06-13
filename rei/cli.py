@@ -7,6 +7,7 @@ from typing import TextIO
 
 from rei.agent import ReiAgent, build_agent_executor
 from rei.settings import Settings, load_system_prompt
+from rei.shell import Shell
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -28,11 +29,13 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     agent_factory: Callable[[], ReiAgent] = create_agent,
+    shell_factory: type[Shell] = Shell,
+    model_name: str | None = None,
     stdout: TextIO = sys.stdout,
     stderr: TextIO = sys.stderr,
 ) -> int:
     parser = _ArgumentParser(prog="rei", stderr=stderr)
-    parser.add_argument("prompt", nargs="+", help="メッセージ")
+    parser.add_argument("prompt", nargs="*", help="メッセージ")
 
     try:
         args = parser.parse_args(list(argv) if argv is not None else None)
@@ -40,6 +43,11 @@ def main(
         return int(error.code)
 
     agent = agent_factory()
+    if not args.prompt:
+        settings = Settings.from_env()
+        shell = shell_factory(agent=agent, model_name=model_name or settings.chat_model)
+        return shell.run(stdout=stdout, stderr=stderr)
+
     try:
         print(agent.chat(" ".join(args.prompt)), file=stdout)
     except Exception as error:

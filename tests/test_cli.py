@@ -25,10 +25,39 @@ class CliTest(unittest.TestCase):
         self.assertEqual("hello rei", created["message"])
         self.assertEqual("response text\n", stdout.getvalue())
 
+    def test_main_without_prompt_starts_shell_loop(self):
+        created = {}
+
+        class FakeAgent:
+            pass
+
+        class FakeShell:
+            def __init__(self, agent, model_name):
+                created["agent"] = agent
+                created["model_name"] = model_name
+
+            def run(self, stdout, stderr):
+                created["ran"] = True
+                return 0
+
+        def agent_factory():
+            return FakeAgent()
+
+        exit_code = main(
+            [],
+            agent_factory=agent_factory,
+            shell_factory=FakeShell,
+            model_name="test-model",
+        )
+
+        self.assertEqual(0, exit_code)
+        self.assertTrue(created["ran"])
+        self.assertEqual("test-model", created["model_name"])
+
     def test_main_requires_prompt(self):
         stderr = io.StringIO()
 
-        exit_code = main([], agent_factory=lambda: None, stderr=stderr)
+        exit_code = main(["--bad"], agent_factory=lambda: None, stderr=stderr)
 
         self.assertEqual(2, exit_code)
         self.assertIn("usage: rei", stderr.getvalue())

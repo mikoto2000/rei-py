@@ -63,6 +63,24 @@ export REI_CHAT_MEMORY_MAX_MESSAGES=100
 
 ## Usage
 
+Start the interactive AI shell:
+
+```bash
+rei
+```
+
+Inside the shell, normal input is sent to chat. Slash commands include:
+
+```text
+/help
+/version
+/paste
+/exit
+/quit
+```
+
+Run a one-shot chat prompt:
+
 ```bash
 rei "今日の作業を整理して"
 ```

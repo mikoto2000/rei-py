@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import time, datetime
+from typing import TextIO
+
+from rei.agent import ReiAgent
+
+
+@dataclass
+class Shell:
+    agent: ReiAgent
+    model_name: str
+    version: str = "v0.1.0"
+    clock: Callable[[], time] = lambda: datetime.now().time()
+
+    def run(
+        self,
+        *,
+        input_func: Callable[[str], str] = input,
+        stdout: TextIO = sys.stdout,
+        stderr: TextIO = sys.stderr,
+    ) -> int:
+        self._print_banner(stdout)
+        while True:
+            try:
+                line = input_func(self.prompt())
+            except (EOFError, KeyboardInterrupt):
+                print(file=stdout)
+                return 0
+
+            if line is None:
+                return 0
+
+            text = line.strip()
+            if not text:
+                continue
+            if text in ("/exit", "/quit"):
+                return 0
+            if text == "/help":
+                self._print_help(stdout)
+                continue
+            if text == "/version":
+                print(self.version, file=stdout)
+                continue
+            if text == "/paste":
+                pasted = self._read_paste_block(input_func)
+                if pasted.strip():
+                    self._chat(pasted, stdout, stderr)
+                continue
+            if text.startswith("/"):
+                print(f"[error] unknown command: {text}", file=stderr)
+                continue
+
+            self._chat(line, stdout, stderr)
+
+    def _chat(self, message: str, stdout: TextIO, stderr: TextIO) -> None:
+        try:
+            print(self.agent.chat(message), file=stdout)
+        except Exception as error:
+            print(f"[error] {error}", file=stderr)
+
+    def prompt(self) -> str:
+        return f"{self.clock().strftime('%H:%M')} {self.model_name}> "
+
+    def _read_paste_block(self, input_func: Callable[[str], str]) -> str:
+        lines: list[str] = []
+        while True:
+            line = input_func("paste> ")
+            if line is None or line == ".":
+                break
+            lines.append(line)
+        return "\n".join(lines)
+
+    def _print_banner(self, stdout: TextIO) -> None:
+        print("AI Shell", file=stdout)
+        print("通常入力は chat として扱います。/exit で終了します。", file=stdout)
+        print("/paste で複数行入力モード（終了は単独行の . ）", file=stdout)
+
+    def _print_help(self, stdout: TextIO) -> None:
+        print("Commands:", file=stdout)
+        print("/help     show this help", file=stdout)
+        print("/version  show version", file=stdout)
+        print("/paste    enter multiline paste mode", file=stdout)
+        print("/exit     exit", file=stdout)
+        print("/quit     exit", file=stdout)

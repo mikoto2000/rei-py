@@ -1,0 +1,90 @@
+import io
+import unittest
+from datetime import time
+
+from rei.shell import Shell
+
+
+class FakeAgent:
+    def __init__(self):
+        self.messages = []
+
+    def chat(self, message):
+        self.messages.append(message)
+        return f"answer: {message}"
+
+
+class ShellTest(unittest.TestCase):
+    def test_normal_input_is_sent_to_chat_until_exit(self):
+        agent = FakeAgent()
+        shell = Shell(agent=agent, model_name="test-model")
+        inputs = iter(["hello", "/exit"])
+        stdout = io.StringIO()
+
+        exit_code = shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(["hello"], agent.messages)
+        self.assertIn("通常入力は chat として扱います。/exit で終了します。", stdout.getvalue())
+        self.assertIn("answer: hello", stdout.getvalue())
+
+    def test_quit_exits_loop(self):
+        shell = Shell(agent=FakeAgent(), model_name="test-model")
+        inputs = iter(["/quit"])
+
+        self.assertEqual(0, shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO()))
+
+    def test_help_prints_available_commands(self):
+        shell = Shell(agent=FakeAgent(), model_name="test-model")
+        inputs = iter(["/help", "/exit"])
+        stdout = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        output = stdout.getvalue()
+        self.assertIn("/exit", output)
+        self.assertIn("/paste", output)
+
+    def test_version_prints_version(self):
+        shell = Shell(agent=FakeAgent(), model_name="test-model", version="v-test")
+        inputs = iter(["/version", "/exit"])
+        stdout = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        self.assertIn("v-test", stdout.getvalue())
+
+    def test_paste_reads_until_single_dot_and_sends_block_to_chat(self):
+        agent = FakeAgent()
+        shell = Shell(agent=agent, model_name="test-model")
+        inputs = iter(["/paste", "line 1", "line 2", ".", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual(["line 1\nline 2"], agent.messages)
+
+    def test_unknown_slash_command_reports_error(self):
+        shell = Shell(agent=FakeAgent(), model_name="test-model")
+        inputs = iter(["/missing", "/exit"])
+        stderr = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual("[error] unknown command: /missing\n", stderr.getvalue())
+
+    def test_eof_exits_loop(self):
+        shell = Shell(agent=FakeAgent(), model_name="test-model")
+
+        self.assertEqual(
+            0,
+            shell.run(input_func=lambda prompt: (_ for _ in ()).throw(EOFError()), stdout=io.StringIO()),
+        )
+
+    def test_prompt_contains_time_and_model_name(self):
+        shell = Shell(agent=FakeAgent(), model_name="test-model", clock=lambda: time(9, 5))
+
+        self.assertEqual("09:05 test-model> ", shell.prompt())
+
+
+if __name__ == "__main__":
+    unittest.main()
