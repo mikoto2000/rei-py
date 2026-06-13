@@ -92,6 +92,19 @@ class MemoryService:
             ).fetchall()
         return [_row_to_memory(row) for row in rows]
 
+    def list_active_with_expiry_check(self) -> list[Memory]:
+        now = _to_db_time(self.now_factory())
+        with self.connection_factory.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE memories
+                SET status = 'DEPRECATED', updated_at = ?
+                WHERE status = 'ACTIVE' AND expires_at IS NOT NULL AND expires_at < ?
+                """,
+                (now, now),
+            )
+        return self.list_active()
+
     def search(self, query: str, limit: int) -> list[Memory]:
         safe_limit = max(1, min(limit, self.search_max_results))
         with self.connection_factory.connect() as connection:
@@ -115,6 +128,72 @@ class MemoryService:
                 (status.value, _to_db_time(self.now_factory()), memory_id),
             )
         return cursor.rowcount > 0
+
+    def save_tags(self, memory_id: str, tags: list[str]) -> None:
+        with self.connection_factory.transaction() as connection:
+            for tag in tags:
+                if not tag or not tag.strip():
+                    continue
+                connection.execute(
+                    "INSERT INTO memory_tags(memory_id, tag) VALUES (?, ?)",
+                    (memory_id, tag),
+                )
+
+    def find_tags(self, memory_id: str) -> list[str]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                "SELECT tag FROM memory_tags WHERE memory_id = ? ORDER BY tag",
+                (memory_id,),
+            ).fetchall()
+        return [row[0] for row in rows]
+
+    def save_source(self, memory_id: str, source: str) -> None:
+        if not source or not source.strip():
+            return
+        with self.connection_factory.transaction() as connection:
+            connection.execute(
+                "INSERT INTO memory_sources(memory_id, source) VALUES (?, ?)",
+                (memory_id, source),
+            )
+
+    def find_sources(self, memory_id: str) -> list[str]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                "SELECT source FROM memory_sources WHERE memory_id = ? ORDER BY source",
+                (memory_id,),
+            ).fetchall()
+        return [row[0] for row in rows]
+
+    def save_relation(self, from_memory_id: str, to_memory_id: str, relation_type: str) -> None:
+        if not from_memory_id or not to_memory_id or not relation_type:
+            return
+        with self.connection_factory.transaction() as connection:
+            connection.execute(
+                "INSERT INTO memory_relations(from_memory_id, to_memory_id, relation_type) VALUES (?, ?, ?)",
+                (from_memory_id, to_memory_id, relation_type),
+            )
+
+    def relation_count(self) -> int:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute("SELECT COUNT(*) FROM memory_relations").fetchone()
+        return int(row[0])
+
+    def save_summary(self, memory_id: str, summary: str) -> None:
+        if not summary or not summary.strip():
+            return
+        with self.connection_factory.transaction() as connection:
+            connection.execute(
+                "INSERT INTO memory_summaries(memory_id, summary) VALUES (?, ?)",
+                (memory_id, summary),
+            )
+
+    def find_summary(self, memory_id: str) -> str | None:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute(
+                "SELECT summary FROM memory_summaries WHERE memory_id = ? ORDER BY rowid DESC LIMIT 1",
+                (memory_id,),
+            ).fetchone()
+        return None if row is None else row[0]
 
     def _default_expiry(self, scope: MemoryScope, base: datetime) -> datetime | None:
         if scope == MemoryScope.SHORT_TERM:

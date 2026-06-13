@@ -70,7 +70,7 @@
 - [x] LangChain agent へ永続化済み会話履歴を注入する。
 - [x] `rei.memory.enabled` を実装する。
 - [x] Memory model: `Memory`, `MemoryScope`, `MemoryStatus`, `MemoryType` を移植する。
-- [ ] `MemoryService` を移植する。
+- [x] `MemoryService` を移植する。
 - [ ] `SensitiveInfoDetector` を移植する。
 - [ ] `MemoryConflictResolver` を移植する。
 - [ ] `MemoryConsolidatorService` を移植する。
