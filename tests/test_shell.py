@@ -1,6 +1,8 @@
 import io
+import tempfile
 import unittest
 from datetime import time
+from pathlib import Path
 
 from rei.commands import CommandRegistry
 from rei.shell import Shell
@@ -15,10 +17,16 @@ class FakeAgent:
         return f"answer: {message}"
 
 
+def make_shell(**kwargs):
+    defaults = {"agent": FakeAgent(), "model_name": "test-model", "history_path": None}
+    defaults.update(kwargs)
+    return Shell(**defaults)
+
+
 class ShellTest(unittest.TestCase):
     def test_normal_input_is_sent_to_chat_until_exit(self):
         agent = FakeAgent()
-        shell = Shell(agent=agent, model_name="test-model")
+        shell = make_shell(agent=agent)
         inputs = iter(["hello", "/exit"])
         stdout = io.StringIO()
 
@@ -30,13 +38,13 @@ class ShellTest(unittest.TestCase):
         self.assertIn("answer: hello", stdout.getvalue())
 
     def test_quit_exits_loop(self):
-        shell = Shell(agent=FakeAgent(), model_name="test-model")
+        shell = make_shell()
         inputs = iter(["/quit"])
 
         self.assertEqual(0, shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO()))
 
     def test_help_prints_available_commands(self):
-        shell = Shell(agent=FakeAgent(), model_name="test-model")
+        shell = make_shell()
         inputs = iter(["/help", "/exit"])
         stdout = io.StringIO()
 
@@ -47,7 +55,7 @@ class ShellTest(unittest.TestCase):
         self.assertIn("/paste", output)
 
     def test_version_prints_version(self):
-        shell = Shell(agent=FakeAgent(), model_name="test-model", version="v-test")
+        shell = make_shell(version="v-test")
         inputs = iter(["/version", "/exit"])
         stdout = io.StringIO()
 
@@ -57,7 +65,7 @@ class ShellTest(unittest.TestCase):
 
     def test_paste_reads_until_single_dot_and_sends_block_to_chat(self):
         agent = FakeAgent()
-        shell = Shell(agent=agent, model_name="test-model")
+        shell = make_shell(agent=agent)
         inputs = iter(["/paste", "line 1", "line 2", ".", "/exit"])
 
         shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
@@ -66,7 +74,7 @@ class ShellTest(unittest.TestCase):
 
     def test_trailing_backslash_continues_multiline_input(self):
         agent = FakeAgent()
-        shell = Shell(agent=agent, model_name="test-model")
+        shell = make_shell(agent=agent)
         inputs = iter(["line 1\\", "line 2", "/exit"])
 
         shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
@@ -75,7 +83,7 @@ class ShellTest(unittest.TestCase):
 
     def test_multiple_trailing_backslashes_continue_multiline_input(self):
         agent = FakeAgent()
-        shell = Shell(agent=agent, model_name="test-model")
+        shell = make_shell(agent=agent)
         inputs = iter(["line 1\\", "line 2\\", "line 3", "/exit"])
 
         shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
@@ -83,7 +91,7 @@ class ShellTest(unittest.TestCase):
         self.assertEqual(["line 1\nline 2\nline 3"], agent.messages)
 
     def test_unknown_slash_command_reports_error(self):
-        shell = Shell(agent=FakeAgent(), model_name="test-model")
+        shell = make_shell()
         inputs = iter(["/missing", "/exit"])
         stderr = io.StringIO()
 
@@ -96,7 +104,7 @@ class ShellTest(unittest.TestCase):
         registry = CommandRegistry()
         calls = []
         registry.register("echo", "echo arguments", lambda args, stdout, stderr: calls.append(args) or 0)
-        shell = Shell(agent=agent, model_name="test-model", command_registry=registry)
+        shell = make_shell(agent=agent, command_registry=registry)
         inputs = iter(["/echo hello", "/exit"])
 
         shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
@@ -107,7 +115,7 @@ class ShellTest(unittest.TestCase):
     def test_help_includes_registered_commands(self):
         registry = CommandRegistry()
         registry.register("config", "設定を管理します", lambda args, stdout, stderr: 0)
-        shell = Shell(agent=FakeAgent(), model_name="test-model", command_registry=registry)
+        shell = make_shell(command_registry=registry)
         inputs = iter(["/help", "/exit"])
         stdout = io.StringIO()
 
@@ -116,7 +124,7 @@ class ShellTest(unittest.TestCase):
         self.assertIn("/config  設定を管理します", stdout.getvalue())
 
     def test_eof_exits_loop(self):
-        shell = Shell(agent=FakeAgent(), model_name="test-model")
+        shell = make_shell()
 
         self.assertEqual(
             0,
@@ -125,7 +133,7 @@ class ShellTest(unittest.TestCase):
 
     def test_keyboard_interrupt_cancels_current_line_and_continues(self):
         agent = FakeAgent()
-        shell = Shell(agent=agent, model_name="test-model")
+        shell = make_shell(agent=agent)
         calls = iter([KeyboardInterrupt(), "hello", "/exit"])
 
         def input_func(prompt):
@@ -139,8 +147,18 @@ class ShellTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual(["hello"], agent.messages)
 
+    def test_input_history_is_appended_to_history_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            history_path = Path(tmpdir) / ".rei" / "history"
+            shell = Shell(agent=FakeAgent(), model_name="test-model", history_path=history_path)
+            inputs = iter(["hello", "/help", "/exit"])
+
+            shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+            self.assertEqual("hello\n/help\n/exit\n", history_path.read_text(encoding="utf-8"))
+
     def test_prompt_contains_time_and_model_name(self):
-        shell = Shell(agent=FakeAgent(), model_name="test-model", clock=lambda: time(9, 5))
+        shell = make_shell(clock=lambda: time(9, 5))
 
         self.assertEqual("09:05 test-model> ", shell.prompt())
 

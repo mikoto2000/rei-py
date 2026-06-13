@@ -4,6 +4,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import time, datetime
+from pathlib import Path
 from typing import TextIO
 
 from rei.agent import ReiAgent
@@ -17,6 +18,7 @@ class Shell:
     version: str = "v0.1.0"
     clock: Callable[[], time] = lambda: datetime.now().time()
     command_registry: CommandRegistry | None = None
+    history_path: Path | None = Path(".rei/history")
 
     def run(
         self,
@@ -39,6 +41,7 @@ class Shell:
             if line is None:
                 return 0
 
+            self._append_history(line)
             line = self._read_possibly_multiline_input(line, input_func)
             text = line.strip()
             if not text:
@@ -113,3 +116,11 @@ class Shell:
         if self.command_registry is not None:
             for line in self.command_registry.format_help().splitlines()[1:]:
                 print(line, file=stdout)
+
+    def _append_history(self, line: str) -> None:
+        if self.history_path is None:
+            return
+        self.history_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.history_path.open("a", encoding="utf-8") as history:
+            history.write(line)
+            history.write("\n")
