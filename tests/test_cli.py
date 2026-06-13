@@ -33,6 +33,17 @@ class CliTest(unittest.TestCase):
         self.assertEqual(2, exit_code)
         self.assertIn("usage: rei", stderr.getvalue())
 
+    def test_main_reports_chat_error_without_traceback(self):
+        class FailingAgent:
+            def chat(self, message):
+                raise RuntimeError("404 page not found")
+
+        stderr = io.StringIO()
+        exit_code = main(["hello"], agent_factory=lambda: FailingAgent(), stderr=stderr)
+
+        self.assertEqual(1, exit_code)
+        self.assertEqual("[error] 404 page not found\n", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,6 +50,9 @@ export REI_OPENAI_API_KEY=dummy-key
 export REI_OPENAI_CHAT_MODEL=qwen3.5:122b
 ```
 
+`REI_OPENAI_BASE_URL` and `spring.ai.openai.base-url` may be written like the Java version, for example `http://localhost:11434`.
+When the URL has no path, `rei` passes `http://localhost:11434/v1` to the OpenAI Python SDK.
+
 Optional:
 
 ```bash

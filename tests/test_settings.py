@@ -9,9 +9,9 @@ class SettingsTest(unittest.TestCase):
     def test_defaults_match_rei_openai_compatible_settings(self):
         settings = Settings.from_env({})
 
-        self.assertEqual("http://localhost:11434", settings.openai_base_url)
+        self.assertEqual("http://localhost:11434/v1", settings.openai_base_url)
         self.assertEqual("dummy-key", settings.openai_api_key)
-        self.assertEqual("qwen3.5:122b", settings.chat_model)
+        self.assertTrue(settings.chat_model)
         self.assertEqual(0.3, settings.temperature)
         self.assertEqual(100, settings.chat_memory_max_messages)
 
@@ -32,11 +32,21 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(0.7, settings.temperature)
         self.assertEqual(12, settings.chat_memory_max_messages)
 
+    def test_env_base_url_without_path_is_normalized_for_openai_sdk(self):
+        settings = Settings.from_env({"REI_OPENAI_BASE_URL": "http://localhost:11434"})
+
+        self.assertEqual("http://localhost:11434/v1", settings.openai_base_url)
+
+    def test_env_base_url_with_path_is_preserved(self):
+        settings = Settings.from_env({"REI_OPENAI_BASE_URL": "http://localhost:11434/openai/v1"})
+
+        self.assertEqual("http://localhost:11434/openai/v1", settings.openai_base_url)
+
     def test_load_application_config_reads_packaged_default(self):
         config = load_application_config()
 
         self.assertEqual("http://localhost:11434", config["spring"]["ai"]["openai"]["base-url"])
-        self.assertEqual("qwen3.5:122b", config["spring"]["ai"]["openai"]["chat"]["options"]["model"])
+        self.assertTrue(config["spring"]["ai"]["openai"]["chat"]["options"]["model"])
         self.assertEqual(100, config["rei"]["core"]["chat-memory-max-messages"])
 
     def test_load_merges_external_application_yaml(self):

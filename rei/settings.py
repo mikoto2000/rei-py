@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 from typing import Any, Mapping
+from urllib.parse import urlsplit, urlunsplit
 
 import yaml
 
@@ -30,8 +31,8 @@ class Settings:
         source = os.environ if env is None else env
         config = load_application_config(cwd=cwd)
         return cls(
-            openai_base_url=_env_or_config(
-                source, "REI_OPENAI_BASE_URL", config, "spring.ai.openai.base-url"
+            openai_base_url=_normalize_openai_base_url(
+                _env_or_config(source, "REI_OPENAI_BASE_URL", config, "spring.ai.openai.base-url")
             ),
             openai_api_key=_env_or_config(
                 source, "REI_OPENAI_API_KEY", config, "spring.ai.openai.api-key"
@@ -130,3 +131,11 @@ def _get_nested(config: Mapping[str, Any], dotted_path: str) -> Any:
             return None
         current = current[part]
     return current
+
+
+def _normalize_openai_base_url(base_url: str) -> str:
+    stripped = base_url.rstrip("/")
+    parsed = urlsplit(stripped)
+    if parsed.scheme and parsed.netloc and parsed.path in ("", "/"):
+        return urlunsplit((parsed.scheme, parsed.netloc, "/v1", parsed.query, parsed.fragment))
+    return stripped

@@ -40,7 +40,11 @@ def main(
         return int(error.code)
 
     agent = agent_factory()
-    print(agent.chat(" ".join(args.prompt)), file=stdout)
+    try:
+        print(agent.chat(" ".join(args.prompt)), file=stdout)
+    except Exception as error:
+        print(f"[error] {error}", file=stderr)
+        return 1
     return 0
 
 
