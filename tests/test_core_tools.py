@@ -1,0 +1,63 @@
+import tempfile
+import unittest
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from rei_py.core_tools import CoreTools
+
+
+class CoreToolsTest(unittest.TestCase):
+    def test_today_and_now_use_injected_clock(self):
+        tools = CoreTools(
+            clock=lambda: datetime(2026, 6, 14, 9, 30, tzinfo=timezone.utc)
+        )
+
+        self.assertEqual("2026-06-14", tools.today())
+        self.assertEqual("2026-06-14T09:30:00+00:00", tools.now())
+
+    def test_roll_dice_uses_injected_random_source(self):
+        tools = CoreTools(random_source=lambda: 0.0)
+
+        self.assertEqual(1, tools.roll_dice(6))
+
+    def test_roll_dice_rejects_non_positive_sides(self):
+        tools = CoreTools()
+
+        with self.assertRaises(ValueError):
+            tools.roll_dice(0)
+
+    def test_find_list_grep_and_read_text_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "notes").mkdir()
+            (root / "notes" / "target.txt").write_text("alpha\nbeta\n", encoding="utf-8")
+            (root / "other.txt").write_text("gamma\n", encoding="utf-8")
+            tools = CoreTools(working_directory=root)
+
+            self.assertEqual(["notes/target.txt"], tools.find_file("target.txt"))
+            self.assertEqual(["notes/target.txt"], tools.list_file("notes"))
+            self.assertEqual(["notes/target.txt:2:beta"], tools.grep("beta", "notes"))
+            self.assertEqual(["alpha", "beta"], tools.read_text_file("notes/target.txt"))
+
+    def test_write_copy_move_and_delete_text_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tools = CoreTools(working_directory=Path(tmpdir))
+
+            tools.write_text_file("a.txt", "hello", append=False)
+            tools.write_text_file("a.txt", "\nworld", append=True)
+            tools.copy_file("a.txt", "b.txt", overwrite=False)
+            tools.move_file("b.txt", "c.txt", overwrite=False)
+            tools.delete_file("a.txt")
+
+            self.assertFalse((Path(tmpdir) / "a.txt").exists())
+            self.assertEqual("hello\nworld", (Path(tmpdir) / "c.txt").read_text(encoding="utf-8"))
+
+    def test_execute_external_program_rejects_shell_like_command(self):
+        tools = CoreTools()
+
+        with self.assertRaises(ValueError):
+            tools.execute_external_program("echo hello", [])
+
+
+if __name__ == "__main__":
+    unittest.main()
