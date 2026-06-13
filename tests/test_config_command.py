@@ -1,6 +1,7 @@
 import io
 import tempfile
 import unittest
+from importlib import resources
 from pathlib import Path
 
 from rei.commands import CommandRegistry
@@ -33,6 +34,17 @@ class ConfigCommandTest(unittest.TestCase):
             self.assertEqual(config_path, created)
             self.assertEqual(config_path, second)
             self.assertEqual("custom", config_path.read_text(encoding="utf-8"))
+
+    def test_config_init_writes_packaged_application_yaml_template(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            service = ExternalConfigFileService(ReiPaths(Path(tmpdir)))
+
+            config_path = service.initialize_config_file(force=False)
+
+            self.assertEqual(
+                resources.files("rei").joinpath("application.yaml").read_text(encoding="utf-8"),
+                config_path.read_text(encoding="utf-8"),
+            )
 
     def test_config_init_force_overwrites_existing_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
