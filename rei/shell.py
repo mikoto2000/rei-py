@@ -29,7 +29,10 @@ class Shell:
         while True:
             try:
                 line = input_func(self.prompt())
-            except (EOFError, KeyboardInterrupt):
+            except KeyboardInterrupt:
+                print(file=stdout)
+                continue
+            except EOFError:
                 print(file=stdout)
                 return 0
 

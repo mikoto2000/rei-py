@@ -123,6 +123,22 @@ class ShellTest(unittest.TestCase):
             shell.run(input_func=lambda prompt: (_ for _ in ()).throw(EOFError()), stdout=io.StringIO()),
         )
 
+    def test_keyboard_interrupt_cancels_current_line_and_continues(self):
+        agent = FakeAgent()
+        shell = Shell(agent=agent, model_name="test-model")
+        calls = iter([KeyboardInterrupt(), "hello", "/exit"])
+
+        def input_func(prompt):
+            value = next(calls)
+            if isinstance(value, BaseException):
+                raise value
+            return value
+
+        exit_code = shell.run(input_func=input_func, stdout=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(["hello"], agent.messages)
+
     def test_prompt_contains_time_and_model_name(self):
         shell = Shell(agent=FakeAgent(), model_name="test-model", clock=lambda: time(9, 5))
 
