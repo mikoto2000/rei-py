@@ -7,6 +7,7 @@ from datetime import time, datetime
 from typing import TextIO
 
 from rei.agent import ReiAgent
+from rei.commands import CommandRegistry
 
 
 @dataclass
@@ -15,6 +16,7 @@ class Shell:
     model_name: str
     version: str = "v0.1.0"
     clock: Callable[[], time] = lambda: datetime.now().time()
+    command_registry: CommandRegistry | None = None
 
     def run(
         self,
@@ -51,7 +53,8 @@ class Shell:
                     self._chat(pasted, stdout, stderr)
                 continue
             if text.startswith("/"):
-                print(f"[error] unknown command: {text}", file=stderr)
+                registry = self.command_registry or CommandRegistry()
+                registry.dispatch(text, stdout=stdout, stderr=stderr)
                 continue
 
             self._chat(line, stdout, stderr)
@@ -86,3 +89,6 @@ class Shell:
         print("/paste    enter multiline paste mode", file=stdout)
         print("/exit     exit", file=stdout)
         print("/quit     exit", file=stdout)
+        if self.command_registry is not None:
+            for line in self.command_registry.format_help().splitlines()[1:]:
+                print(line, file=stdout)

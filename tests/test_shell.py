@@ -2,6 +2,7 @@ import io
 import unittest
 from datetime import time
 
+from rei.commands import CommandRegistry
 from rei.shell import Shell
 
 
@@ -71,6 +72,30 @@ class ShellTest(unittest.TestCase):
         shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO(), stderr=stderr)
 
         self.assertEqual("[error] unknown command: /missing\n", stderr.getvalue())
+
+    def test_registered_slash_command_is_dispatched(self):
+        agent = FakeAgent()
+        registry = CommandRegistry()
+        calls = []
+        registry.register("echo", "echo arguments", lambda args, stdout, stderr: calls.append(args) or 0)
+        shell = Shell(agent=agent, model_name="test-model", command_registry=registry)
+        inputs = iter(["/echo hello", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual([["hello"]], calls)
+        self.assertEqual([], agent.messages)
+
+    def test_help_includes_registered_commands(self):
+        registry = CommandRegistry()
+        registry.register("config", "設定を管理します", lambda args, stdout, stderr: 0)
+        shell = Shell(agent=FakeAgent(), model_name="test-model", command_registry=registry)
+        inputs = iter(["/help", "/exit"])
+        stdout = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        self.assertIn("/config  設定を管理します", stdout.getvalue())
 
     def test_eof_exits_loop(self):
         shell = Shell(agent=FakeAgent(), model_name="test-model")
