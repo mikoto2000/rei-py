@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+import urllib.error
+import urllib.request
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
@@ -11,8 +13,13 @@ from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
 from rei.conversation_history import ConversationHistoryRepository
 from rei.database import SqliteConnectionFactory
+from rei.feed_article_page_fetcher import DefaultFeedArticlePageFetcher
 from rei.feed_commands import register_feed_commands
+from rei.feed_fetcher import FeedFetcher
+from rei.feed_models import FeedHttpResponse, FeedProperties
 from rei.feed_service import FeedService
+from rei.feed_summary_service import FeedSummaryService
+from rei.feed_update_service import FeedUpdateService
 from rei.google_calendar import GoogleCalendarService
 from rei.google_calendar_tools import GoogleCalendarTools
 from rei.memory_commands import register_memory_commands
@@ -143,7 +150,14 @@ def create_command_registry(
     register_reminder_commands(registry, reminder_service)
     feed_service = FeedService(SqliteConnectionFactory(resolved_paths.feed_db_path()))
     feed_service.initialize_schema()
-    register_feed_commands(registry, feed_service)
+    feed_update_service = FeedUpdateService(feed_service, FeedFetcher(_fetch_feed_http_response))
+    feed_summary_service = FeedSummaryService(
+        feed_service,
+        page_fetcher=DefaultFeedArticlePageFetcher(_DisabledWebPageFetcher()).fetch,
+        summary_generator=_AgentSummaryGenerator(agent),
+        feed_properties=FeedProperties(),
+    )
+    register_feed_commands(registry, feed_service, feed_update_service, feed_summary_service)
     if settings is not None and settings.memory_enabled:
         memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()
@@ -177,6 +191,30 @@ class _DisabledGoogleCalendarClient:
 
     def create_event(self, calendar_id, summary, start, end, location, description):
         raise RuntimeError("Google Calendar client is not configured")
+
+
+class _DisabledWebPageFetcher:
+    def fetch(self, result):
+        raise RuntimeError("web page fetcher is not configured")
+
+
+class _AgentSummaryGenerator:
+    def __init__(self, agent: ReiAgent):
+        self.agent = agent
+
+    def generate(self, prompt: str) -> str:
+        return self.agent.chat(prompt)
+
+
+def _fetch_feed_http_response(url: str) -> FeedHttpResponse:
+    request = urllib.request.Request(url, headers={"User-Agent": "rei/0.1"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            body = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+            return FeedHttpResponse(response.status, body)
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", errors="replace")
+        return FeedHttpResponse(error.code, body)
 
 
 def main(

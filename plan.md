@@ -144,10 +144,10 @@
 - [x] `/feed list` を実装する。
 - [x] `/feed edit` を実装する。
 - [x] `/feed delete` を実装する。
-- [ ] `/feed update` を実装する。
-- [ ] `/feed summary` を実装する。
-- [ ] `/feed item list` を実装する。
-- [ ] `/feed item summarize` を実装する。
+- [x] `/feed update` を実装する。
+- [x] `/feed summary` を実装する。
+- [x] `/feed item list` を実装する。
+- [x] `/feed item summarize` を実装する。
 - [ ] 定期更新ジョブを実装する。
 - [ ] AI tools: `feedList`, `feedAdd`, `feedDelete`, `feedUpdate`, `feedSummarizeBriefing`, `feedSummarizeItem` を実装する。
 
