@@ -30,6 +30,7 @@ class Settings:
     google_calendar_default_calendar_id: str = "primary"
     google_calendar_time_zone: str = ""
     google_task_enabled: bool = True
+    embedding_model: str = "qwen3-embedding:8b"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -58,6 +59,10 @@ class Settings:
             chat_model=_required_string(
                 "REI_OPENAI_CHAT_MODEL",
                 _env_or_config(source, "REI_OPENAI_CHAT_MODEL", config, "spring.ai.openai.chat.options.model"),
+            ),
+            embedding_model=_required_string(
+                "REI_OPENAI_EMBEDDING_MODEL",
+                _env_or_config(source, "REI_OPENAI_EMBEDDING_MODEL", config, "spring.ai.openai.embedding.options.model"),
             ),
             temperature=_float_setting(
                 "REI_CHAT_TEMPERATURE",

@@ -180,7 +180,7 @@
 
 ## Phase 13: Vector Document / RAG
 
-- [ ] embedding model 設定を追加する。
+- [x] embedding model 設定を追加する。
 - [ ] embedding client wrapper を追加する。
 - [ ] `OverlappingTokenTextSplitter` を移植する。
 - [ ] SQLite vector store schema を追加する。

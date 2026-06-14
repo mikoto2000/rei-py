@@ -12,6 +12,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("http://localhost:11434/v1", settings.openai_base_url)
         self.assertEqual("dummy-key", settings.openai_api_key)
         self.assertTrue(settings.chat_model)
+        self.assertEqual("qwen3-embedding:8b", settings.embedding_model)
         self.assertEqual(0.3, settings.temperature)
         self.assertEqual(100, settings.chat_memory_max_messages)
         self.assertEqual("always", settings.chat_memory_initialize_schema)
@@ -30,6 +31,7 @@ class SettingsTest(unittest.TestCase):
                 "REI_OPENAI_BASE_URL": "https://example.test/v1",
                 "REI_OPENAI_API_KEY": "secret",
                 "REI_OPENAI_CHAT_MODEL": "gpt-test",
+                "REI_OPENAI_EMBEDDING_MODEL": "embedding-test",
                 "REI_CHAT_TEMPERATURE": "0.7",
                 "REI_CHAT_MEMORY_MAX_MESSAGES": "12",
                 "REI_CHAT_MEMORY_INITIALIZE_SCHEMA": "never",
@@ -47,6 +49,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("https://example.test/v1", settings.openai_base_url)
         self.assertEqual("secret", settings.openai_api_key)
         self.assertEqual("gpt-test", settings.chat_model)
+        self.assertEqual("embedding-test", settings.embedding_model)
         self.assertEqual(0.7, settings.temperature)
         self.assertEqual(12, settings.chat_memory_max_messages)
         self.assertEqual("never", settings.chat_memory_initialize_schema)
@@ -114,6 +117,9 @@ class SettingsTest(unittest.TestCase):
                         "      chat:",
                         "        options:",
                         "          model: configured-model",
+                        "      embedding:",
+                        "        options:",
+                        "          model: configured-embedding",
                         "rei:",
                         "  memory:",
                         "    enabled: false",
@@ -128,6 +134,7 @@ class SettingsTest(unittest.TestCase):
 
         self.assertEqual("http://configured.example/v1", settings.openai_base_url)
         self.assertEqual("configured-model", settings.chat_model)
+        self.assertEqual("configured-embedding", settings.embedding_model)
         self.assertEqual(42, settings.chat_memory_max_messages)
         self.assertEqual("never", settings.chat_memory_initialize_schema)
         self.assertFalse(settings.memory_enabled)
