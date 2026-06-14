@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from rei.vector_document import OverlappingTokenTextSplitter, SqliteVectorStore
+from rei.vector_document import OverlappingTokenTextSplitter, SqliteVectorStore, VectorDocumentSearchResult
 from tests.database_fixtures import temporary_sqlite_database
 
 
@@ -69,6 +69,69 @@ class SqliteVectorStoreSchemaTest(unittest.TestCase):
         )
         self.assertIn("idx_vector_document_chunks_source", indexes)
         self.assertIn("idx_vector_document_chunks_doc_id", indexes)
+
+
+class FakeEmbeddingClient:
+    def __init__(self, embeddings_by_text):
+        self.embeddings_by_text = embeddings_by_text
+        self.calls = []
+
+    def embed_text(self, text):
+        self.calls.append(text)
+        return self.embeddings_by_text[text]
+
+
+class SqliteVectorStoreSearchTest(unittest.TestCase):
+    def test_search_returns_chunks_ordered_by_cosine_similarity(self):
+        with temporary_sqlite_database() as database:
+            store = SqliteVectorStore(database.factory)
+            store.initialize_schema()
+            store.replace_document_chunks(
+                doc_id="doc-1",
+                source="/tmp/docs/spec.md",
+                ingested_at="2026-03-28T00:00:00Z",
+                chunks=[
+                    ("doc-1-0", 0, "alpha content", [1.0, 0.0]),
+                    ("doc-1-1", 1, "beta content", [0.0, 1.0]),
+                ],
+            )
+
+            results = store.search("alpha", FakeEmbeddingClient({"alpha": [1.0, 0.0]}), top_k=2)
+
+        self.assertEqual(
+            [
+                VectorDocumentSearchResult("doc-1", "/tmp/docs/spec.md", 0, 1.0, "alpha content"),
+                VectorDocumentSearchResult("doc-1", "/tmp/docs/spec.md", 1, 0.0, "beta content"),
+            ],
+            results,
+        )
+
+    def test_search_applies_threshold_and_source_filter(self):
+        with temporary_sqlite_database() as database:
+            store = SqliteVectorStore(database.factory)
+            store.initialize_schema()
+            store.replace_document_chunks(
+                doc_id="doc-1",
+                source="/tmp/docs/spec.md",
+                ingested_at="2026-03-28T00:00:00Z",
+                chunks=[("doc-1-0", 0, "alpha content", [1.0, 0.0])],
+            )
+            store.replace_document_chunks(
+                doc_id="doc-2",
+                source="/tmp/docs/other.md",
+                ingested_at="2026-03-28T00:00:00Z",
+                chunks=[("doc-2-0", 0, "other content", [0.0, 1.0])],
+            )
+
+            results = store.search(
+                "alpha",
+                FakeEmbeddingClient({"alpha": [1.0, 0.0]}),
+                top_k=5,
+                threshold=0.5,
+                source="/tmp/docs/spec.md",
+            )
+
+        self.assertEqual([VectorDocumentSearchResult("doc-1", "/tmp/docs/spec.md", 0, 1.0, "alpha content")], results)
 
 
 if __name__ == "__main__":

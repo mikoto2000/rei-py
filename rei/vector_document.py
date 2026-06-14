@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,6 +34,15 @@ class OverlappingTokenTextSplitter:
             if start + self.chunk_size >= len(tokens):
                 break
         return chunks
+
+
+@dataclass(frozen=True)
+class VectorDocumentSearchResult:
+    doc_id: str
+    source: str
+    chunk_index: int
+    score: float
+    snippet: str
 
 
 @dataclass(frozen=True)
@@ -73,3 +84,93 @@ class SqliteVectorStore:
                 "CREATE INDEX IF NOT EXISTS idx_vector_document_chunks_doc_id ON vector_document_chunks(doc_id)"
             )
             connection.commit()
+
+    def replace_document_chunks(
+        self,
+        *,
+        doc_id: str,
+        source: str,
+        ingested_at: str,
+        chunks: list[tuple[str, int, str, list[float]]],
+    ) -> None:
+        with self.connection_factory.connect() as connection:
+            connection.execute("DELETE FROM vector_document_chunks WHERE doc_id = ?", (doc_id,))
+            connection.execute("DELETE FROM vector_documents WHERE doc_id = ?", (doc_id,))
+            connection.execute(
+                "INSERT INTO vector_documents(doc_id, source, chunk_count, ingested_at) VALUES (?, ?, ?, ?)",
+                (doc_id, source, len(chunks), ingested_at),
+            )
+            for chunk_id, chunk_index, chunk_text, embedding in chunks:
+                metadata = {
+                    "docId": doc_id,
+                    "source": source,
+                    "chunkIndex": chunk_index,
+                    "ingestedAt": ingested_at,
+                }
+                connection.execute(
+                    """
+                    INSERT INTO vector_document_chunks(
+                        chunk_id, doc_id, chunk_index, chunk_text, metadata_json, embedding_json, source, ingested_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        chunk_id,
+                        doc_id,
+                        chunk_index,
+                        chunk_text,
+                        json.dumps(metadata, ensure_ascii=False),
+                        json.dumps(_normalize_embedding(embedding)),
+                        source,
+                        ingested_at,
+                    ),
+                )
+            connection.commit()
+
+    def search(
+        self,
+        query: str,
+        embedding_client: Any,
+        *,
+        top_k: int,
+        threshold: float | None = None,
+        source: str | None = None,
+    ) -> list[VectorDocumentSearchResult]:
+        query_embedding = _normalize_embedding(embedding_client.embed_text(query))
+        params: list[Any] = []
+        sql = "SELECT doc_id, source, chunk_index, chunk_text, embedding_json FROM vector_document_chunks"
+        if source is not None:
+            sql += " WHERE source = ?"
+            params.append(source)
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(sql, params).fetchall()
+        results = []
+        for row in rows:
+            score = _cosine_similarity(query_embedding, json.loads(row[4]))
+            if threshold is not None and score < threshold:
+                continue
+            results.append(
+                VectorDocumentSearchResult(
+                    doc_id=row[0],
+                    source=row[1],
+                    chunk_index=int(row[2]),
+                    score=score,
+                    snippet=row[3],
+                )
+            )
+        return sorted(results, key=lambda result: (-result.score, result.doc_id, result.chunk_index))[: max(1, top_k)]
+
+
+def _normalize_embedding(embedding: list[float]) -> list[float]:
+    if embedding is None or not embedding:
+        raise ValueError("embedding が空です")
+    norm = math.sqrt(sum(float(value) * float(value) for value in embedding))
+    if norm == 0:
+        return [float(value) for value in embedding]
+    return [float(value) / norm for value in embedding]
+
+
+def _cosine_similarity(left: list[float], right: list[float]) -> float:
+    if len(left) != len(right):
+        raise ValueError("embedding 次元が一致しません")
+    return sum(float(a) * float(b) for a, b in zip(left, right))

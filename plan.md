@@ -184,7 +184,7 @@
 - [x] embedding client wrapper を追加する。
 - [x] `OverlappingTokenTextSplitter` を移植する。
 - [x] SQLite vector store schema を追加する。
-- [ ] cosine similarity 検索を実装する。
+- [x] cosine similarity 検索を実装する。
 - [ ] lexical prefilter / hybrid score を実装する。
 - [ ] source / docId / chunkId metadata を保存する。
 - [ ] `/embed add` を実装する。
