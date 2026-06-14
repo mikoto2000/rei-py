@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from rei.feed_models import Feed
+from rei.feed_models import Feed, FeedFetchFailure, FeedItem, FetchedFeedItem
 
 
 @dataclass
@@ -143,6 +143,100 @@ class FeedService:
             connection.execute("DELETE FROM feeds WHERE id = ?", (feed_id,))
             connection.commit()
 
+    def update_fetched_metadata(
+        self,
+        feed_id: int,
+        title: str | None,
+        site_url: str | None,
+        description: str | None,
+        fetched_at: datetime,
+    ) -> Feed:
+        current = self.find_by_id(feed_id)
+        with self.connection_factory.connect() as connection:
+            connection.execute(
+                """
+                UPDATE feeds
+                SET title = ?, site_url = ?, description = ?, updated_at = ?, last_fetched_at = ?
+                WHERE id = ?
+                """,
+                (
+                    current.title if title is None or not title.strip() else title,
+                    current.site_url if site_url is None or not site_url.strip() else site_url,
+                    current.description if description is None or not description.strip() else description,
+                    _format_datetime(fetched_at),
+                    _format_datetime(fetched_at),
+                    feed_id,
+                ),
+            )
+            connection.commit()
+        return self.find_by_id(feed_id)
+
+    def save_fetched_items(self, feed_id: int, items: list[FetchedFeedItem], fetched_at: datetime | None) -> int:
+        added = 0
+        now = fetched_at or self.now_factory()
+        with self.connection_factory.connect() as connection:
+            for item in items:
+                dedupe_key = _dedupe_key(item)
+                if dedupe_key is None:
+                    continue
+                cursor = connection.execute(
+                    """
+                    INSERT OR IGNORE INTO feed_items
+                        (feed_id, title, url, published_at, fetched_at, created_at, updated_at, dedupe_key)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        feed_id,
+                        item.title,
+                        item.url,
+                        None if item.published_at is None else _format_datetime(item.published_at),
+                        _format_datetime(now),
+                        _format_datetime(now),
+                        _format_datetime(now),
+                        dedupe_key,
+                    ),
+                )
+                added += cursor.rowcount
+            connection.commit()
+        return added
+
+    def list_items_for_feed(self, feed_id: int) -> list[FeedItem]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, feed_id, title, url, published_at, fetched_at, created_at, updated_at
+                FROM feed_items
+                WHERE feed_id = ?
+                ORDER BY published_at DESC, id DESC
+                """,
+                (feed_id,),
+            ).fetchall()
+        return [_map_feed_item(row) for row in rows]
+
+    def record_fetch_failure(self, feed_id: int, failed_at: datetime, error_message: str, http_status: int | None) -> None:
+        with self.connection_factory.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO feed_fetch_failures (feed_id, failed_at, error_message, http_status)
+                VALUES (?, ?, ?, ?)
+                """,
+                (feed_id, _format_datetime(failed_at), error_message, http_status),
+            )
+            connection.commit()
+
+    def list_failures(self, feed_id: int) -> list[FeedFetchFailure]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, feed_id, failed_at, error_message, http_status
+                FROM feed_fetch_failures
+                WHERE feed_id = ?
+                ORDER BY failed_at DESC, id DESC
+                """,
+                (feed_id,),
+            ).fetchall()
+        return [_map_feed_fetch_failure(row) for row in rows]
+
     def _exists_by_url(self, url: str) -> bool:
         with self.connection_factory.connect() as connection:
             row = connection.execute("SELECT COUNT(*) FROM feeds WHERE url = ?", (url,)).fetchone()
@@ -164,9 +258,40 @@ def _map_feed(row) -> Feed:
     )
 
 
+def _map_feed_item(row) -> FeedItem:
+    return FeedItem(
+        id=row[0],
+        feed_id=row[1],
+        title=row[2],
+        url=row[3],
+        published_at=None if row[4] is None else _parse_datetime(row[4]),
+        fetched_at=_parse_datetime(row[5]),
+        created_at=_parse_datetime(row[6]),
+        updated_at=_parse_datetime(row[7]),
+    )
+
+
+def _map_feed_fetch_failure(row) -> FeedFetchFailure:
+    return FeedFetchFailure(
+        id=row[0],
+        feed_id=row[1],
+        failed_at=_parse_datetime(row[2]),
+        error_message=row[3],
+        http_status=row[4],
+    )
+
+
 def _format_datetime(value: datetime) -> str:
     return value.isoformat()
 
 
 def _parse_datetime(value: str) -> datetime:
     return datetime.fromisoformat(value)
+
+
+def _dedupe_key(item: FetchedFeedItem) -> str | None:
+    if item.url is not None and item.url.strip():
+        return "url:" + item.url.strip()
+    if item.title is not None and item.title.strip() and item.published_at is not None:
+        return "title-published:" + item.title.strip() + "|" + _format_datetime(item.published_at)
+    return None

@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from rei.feed_models import Feed
+from rei.feed_models import FetchedFeedItem, Feed
 from rei.feed_service import FeedService
 from tests.database_fixtures import temporary_sqlite_database
 
@@ -82,6 +82,57 @@ class FeedServiceTest(unittest.TestCase):
 
             self.assertEqual(created, found)
             self.assertEqual([], service.list())
+
+    def test_update_fetched_metadata_keeps_existing_non_blank_values(self):
+        fetched_at = datetime(2026, 4, 22, 7, 0, tzinfo=timezone.utc)
+        with temporary_sqlite_database() as database:
+            service = FeedService(database.factory)
+            service.initialize_schema()
+            created = service.add("https://example.com/feed.xml", "Example Feed")
+
+            updated = service.update_fetched_metadata(created.id, "Fetched Title", "https://example.com", "Desc", fetched_at)
+            kept = service.update_fetched_metadata(created.id, "", "", "", fetched_at)
+
+        self.assertEqual("Fetched Title", updated.title)
+        self.assertEqual("https://example.com", updated.site_url)
+        self.assertEqual("Desc", updated.description)
+        self.assertEqual(fetched_at, updated.last_fetched_at)
+        self.assertEqual("Fetched Title", kept.title)
+
+    def test_save_fetched_items_deduplicates_by_url_and_lists_newest_first(self):
+        fetched_at = datetime(2026, 4, 22, 8, 0, tzinfo=timezone.utc)
+        published_at = datetime(2026, 4, 22, 7, 0, tzinfo=timezone.utc)
+        with temporary_sqlite_database() as database:
+            service = FeedService(database.factory)
+            service.initialize_schema()
+            feed = service.add("https://example.com/feed.xml", "Example Feed")
+
+            added = service.save_fetched_items(
+                feed.id,
+                [
+                    FetchedFeedItem("First", "https://example.com/first", published_at),
+                    FetchedFeedItem("First duplicate", "https://example.com/first", published_at),
+                ],
+                fetched_at,
+            )
+            items = service.list_items_for_feed(feed.id)
+
+        self.assertEqual(1, added)
+        self.assertEqual(["First"], [item.title for item in items])
+        self.assertEqual(fetched_at, items[0].fetched_at)
+
+    def test_record_fetch_failure_and_list_failures(self):
+        failed_at = datetime(2026, 4, 22, 8, 0, tzinfo=timezone.utc)
+        with temporary_sqlite_database() as database:
+            service = FeedService(database.factory)
+            service.initialize_schema()
+            feed = service.add("https://example.com/feed.xml", "Example Feed")
+
+            service.record_fetch_failure(feed.id, failed_at, "unavailable", 503)
+            failures = service.list_failures(feed.id)
+
+        self.assertEqual("unavailable", failures[0].error_message)
+        self.assertEqual(503, failures[0].http_status)
 
 
 if __name__ == "__main__":
