@@ -9,6 +9,7 @@ from rei.vector_document import (
     AsyncVectorDocumentService,
     OverlappingTokenTextSplitter,
     SqliteVectorStore,
+    VectorDocumentSimilarityAdapter,
     VectorDocumentEntry,
     VectorDocumentSearchResult,
     VectorDocumentService,
@@ -295,6 +296,39 @@ class AsyncVectorDocumentServiceTest(unittest.TestCase):
 
         self.assertFalse(service.has_active_embeddings())
         self.assertEqual(["boom"], [str(error) for error in service.errors])
+
+
+class FakeSearchableVectorDocumentService:
+    def __init__(self, results):
+        self.results = results
+        self.calls = []
+
+    def search(self, query, top_k, threshold, source):
+        self.calls.append((query, top_k, threshold, source))
+        return self.results
+
+
+class VectorDocumentSimilarityAdapterTest(unittest.TestCase):
+    def test_similarity_search_returns_briefing_document_dicts(self):
+        result = VectorDocumentSearchResult("doc-1", "/tmp/docs/spec.md", 0, 0.91, "Spring AI guide")
+        service = FakeSearchableVectorDocumentService([result])
+        adapter = VectorDocumentSimilarityAdapter(service)
+
+        actual = adapter.similarity_search("spring ai", top_k=3)
+
+        self.assertEqual(
+            [
+                {
+                    "source": "/tmp/docs/spec.md",
+                    "text": "Spring AI guide",
+                    "score": 0.91,
+                    "docId": "doc-1",
+                    "chunkIndex": 0,
+                }
+            ],
+            actual,
+        )
+        self.assertEqual([("spring ai", 3, None, None)], service.calls)
 
 
 if __name__ == "__main__":

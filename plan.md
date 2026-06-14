@@ -193,7 +193,7 @@
 - [x] `/embed delete` を実装する。
 - [x] Async embedding job と終了確認を実装する。
 - [x] AI tools: `vectorDocumentAdd`, `vectorDocumentSearch`, `vectorDocumentList`, `vectorDocumentDeleteByDocId`, `vectorDocumentDeleteBySource` を実装する。
-- [ ] chat / search / briefing へ RAG 結果を統合する。
+- [x] chat / search / briefing へ RAG 結果を統合する。
 
 ## Phase 14: sqlite-vec 対応
 
@@ -208,7 +208,7 @@
 
 - [x] `SearchKnowledgeService` を移植する。
 - [x] vector search と web search の集約を実装する。
-- [ ] `/search QUERY` を Java 版と同等の表示にする。
+- [x] `/search QUERY` を Java 版と同等の表示にする。
 - [ ] search cancellation を実装する。
 - [x] AI tool: `searchKnowledge` を実装する。
 

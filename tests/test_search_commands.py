@@ -5,6 +5,8 @@ import unittest
 
 from rei.commands import CommandRegistry
 from rei.search_commands import register_search_commands
+from rei.search_knowledge import SearchKnowledgeResult
+from rei.vector_document import VectorDocumentSearchResult
 from rei.web_search import WebSearchContext, WebSearchPage
 
 
@@ -48,6 +50,60 @@ class SearchCommandTest(unittest.TestCase):
         self.assertIn("Less trusted content", output)
         self.assertIn("=== sources ===", output)
         self.assertIn("https://example.com/blog", output)
+
+    def test_search_command_prints_vector_and_web_results_when_search_knowledge_service_is_used(self):
+        class FakeSearchKnowledgeService:
+            def __init__(self):
+                self.calls = []
+
+            def search(self, query, vector_top_k, web_top_k, threshold, source):
+                self.calls.append((query, vector_top_k, web_top_k, threshold, source))
+                return SearchKnowledgeResult(
+                    query,
+                    [VectorDocumentSearchResult("doc-1", "/tmp/docs/spec.md", 0, 0.91, "Spring AI guide")],
+                    WebSearchContext.primary_only(
+                        [WebSearchPage("Spring AI Docs", "https://docs.example.com", "snippet", None, "content")]
+                    ),
+                    web_search_skipped_message=None,
+                )
+
+        service = FakeSearchKnowledgeService()
+        registry = CommandRegistry()
+        register_search_commands(registry, service)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch(
+            "/search --vector-top-k 3 --web-top-k 2 --threshold 0.4 --source /tmp/docs/spec.md spring ai",
+            stdout=stdout,
+            stderr=io.StringIO(),
+        )
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual([("spring ai", 3, 2, 0.4, "/tmp/docs/spec.md")], service.calls)
+        output = stdout.getvalue()
+        self.assertIn("ベクトルストア検索結果:", output)
+        self.assertIn("source=/tmp/docs/spec.md | docId=doc-1 | chunk=0 | score=0.910 | snippet=Spring AI guide", output)
+        self.assertIn("Web 一次情報:", output)
+        self.assertIn("https://docs.example.com", output)
+
+    def test_search_command_prints_web_search_skipped_message(self):
+        class FakeSearchKnowledgeService:
+            def search(self, query, vector_top_k, web_top_k, threshold, source):
+                return SearchKnowledgeResult(
+                    query,
+                    [],
+                    WebSearchContext.primary_only([]),
+                    web_search_skipped_message="Web search is disabled.",
+                )
+
+        registry = CommandRegistry()
+        register_search_commands(registry, FakeSearchKnowledgeService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/search spring ai", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertIn("[web search skipped] Web search is disabled.", stdout.getvalue())
 
     def test_search_command_reports_web_search_errors(self):
         class FailingOrchestrator:

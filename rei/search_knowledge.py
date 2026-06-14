@@ -56,12 +56,16 @@ class SearchKnowledgeTools:
         source: str | None = None,
     ) -> str:
         result = self.search_knowledge_service.search(query, vectorTopK, webTopK, threshold, source)
-        return (
-            f"質問:\n{result.query}\n\n"
-            f"ベクトルストア検索結果:\n{_format_vector_results(result.vector_results)}\n\n"
-            f"Web 一次情報:\n{_format_web_results(result.web_context.primary_results)}\n\n"
-            f"Web 補足情報:\n{_format_web_results(result.web_context.secondary_results)}"
-        )
+        return format_search_knowledge_result(result)
+
+
+def format_search_knowledge_result(result: SearchKnowledgeResult) -> str:
+    return (
+        f"質問:\n{result.query}\n\n"
+        f"ベクトルストア検索結果:\n{_format_vector_results(result.vector_results)}\n\n"
+        f"Web 一次情報:\n{_format_web_results(result.web_context.primary_results)}\n\n"
+        f"Web 補足情報:\n{_format_web_results(result.web_context.secondary_results)}"
+    )
 
 
 def _format_vector_results(results: list[Any]) -> str:

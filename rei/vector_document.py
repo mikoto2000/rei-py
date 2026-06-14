@@ -331,3 +331,21 @@ class AsyncVectorDocumentService:
         finally:
             with self._lock:
                 self._active_count -= 1
+
+
+@dataclass(frozen=True)
+class VectorDocumentSimilarityAdapter:
+    vector_document_service: Any
+
+    def similarity_search(self, query: str, top_k: int = 3) -> list[dict[str, Any]]:
+        results = self.vector_document_service.search(query, top_k, None, None)
+        return [
+            {
+                "source": result.source,
+                "text": result.snippet,
+                "score": result.score,
+                "docId": result.doc_id,
+                "chunkIndex": result.chunk_index,
+            }
+            for result in results
+        ]

@@ -60,7 +60,12 @@ from rei.web_search import (
     WebSearchService,
     WebSearchTools,
 )
-from rei.vector_document import OverlappingTokenTextSplitter, SqliteVectorStore, VectorDocumentService
+from rei.vector_document import (
+    OverlappingTokenTextSplitter,
+    SqliteVectorStore,
+    VectorDocumentService,
+    VectorDocumentSimilarityAdapter,
+)
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -222,6 +227,15 @@ def create_command_registry(
         feed_properties=FeedProperties(),
     )
     register_feed_commands(registry, feed_service, feed_update_service, feed_summary_service)
+    vector_service = None
+    if settings is not None:
+        vector_store = SqliteVectorStore(SqliteConnectionFactory(resolved_paths.vector_store_db_path()))
+        vector_service = VectorDocumentService(
+            vector_store,
+            OpenAiEmbeddingClient(settings),
+            splitter=OverlappingTokenTextSplitter(500, 50),
+        )
+        vector_service.initialize_schema()
     briefing_memory_service = None
     if settings is not None and settings.memory_enabled:
         briefing_memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
@@ -232,7 +246,7 @@ def create_command_registry(
         or BriefingService(
             calendar_service=_briefing_calendar_service(calendar_service),
             task_service=_briefing_task_service(task_service),
-            vector_store=_EmptyVectorStore(),
+            vector_store=VectorDocumentSimilarityAdapter(vector_service) if vector_service is not None else _EmptyVectorStore(),
             briefing_narrator=AiBriefingNarrator(_AgentSummaryGenerator(agent)),
             feed_service=feed_service,
             feed_properties=FeedProperties(),
@@ -242,23 +256,17 @@ def create_command_registry(
     )
     web_search_properties = WebSearchProperties()
     web_search_service = WebSearchService(web_search_properties)
+    web_search_orchestrator = WebSearchOrchestrator(
+        web_search_service,
+        WebPageFetcher(web_search_properties, WebPageExtractor()),
+        WebSearchQueryPlanner(),
+        WebSearchAggregator(),
+    )
     register_search_commands(
         registry,
-        WebSearchOrchestrator(
-            web_search_service,
-            WebPageFetcher(web_search_properties, WebPageExtractor()),
-            WebSearchQueryPlanner(),
-            WebSearchAggregator(),
-        ),
+        SearchKnowledgeService(vector_service, web_search_orchestrator) if vector_service is not None else web_search_orchestrator,
     )
-    if settings is not None:
-        vector_store = SqliteVectorStore(SqliteConnectionFactory(resolved_paths.vector_store_db_path()))
-        vector_service = VectorDocumentService(
-            vector_store,
-            OpenAiEmbeddingClient(settings),
-            splitter=OverlappingTokenTextSplitter(500, 50),
-        )
-        vector_service.initialize_schema()
+    if vector_service is not None:
         register_embed_commands(registry, vector_service)
     if settings is not None and settings.memory_enabled:
         memory_service = briefing_memory_service or MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
