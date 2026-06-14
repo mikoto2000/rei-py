@@ -57,6 +57,9 @@ class CoreTools:
     def find_file(self, file_name: str) -> list[str]:
         return [path for path in self._listed_files() if path.endswith(file_name)]
 
+    def find_file_tool(self, fileName: str) -> list[str]:
+        return self.find_file(fileName)
+
     def list_file(self, base_dir: str) -> list[str]:
         normalized_base = self._normalize_relative(Path(base_dir))
         return [
@@ -64,6 +67,9 @@ class CoreTools:
             for path in self._listed_files()
             if path == normalized_base or path.startswith(f"{normalized_base}/")
         ]
+
+    def list_file_tool(self, baseDir: str) -> list[str]:
+        return self.list_file(baseDir)
 
     def grep(self, pattern: str, base_dir: str) -> list[str]:
         if pattern is None or not pattern.strip():
@@ -86,14 +92,23 @@ class CoreTools:
                     matches.append(f"{relative_path}:{index}:{line}")
         return matches
 
+    def grep_tool(self, pattern: str, baseDir: str) -> list[str]:
+        return self.grep(pattern, baseDir)
+
     def read_text_file(self, path: str) -> list[str]:
         return self._resolve(path).read_text(encoding="utf-8").splitlines()
+
+    def read_text_file_tool(self, pathStr: str) -> list[str]:
+        return self.read_text_file(pathStr)
 
     def read_pdf_file(self, path: str) -> str:
         data = self._resolve(path).read_bytes()
         text = data.decode("latin-1", errors="ignore")
         literals = re.findall(r"\(((?:\\.|[^\\)])*)\)\s*Tj", text)
         return "\n".join(_decode_pdf_literal(literal) for literal in literals if literal)
+
+    def read_pdf_file_tool(self, pathStr: str) -> str:
+        return self.read_pdf_file(pathStr)
 
     def write_text_file(self, path: str, contents: str, append: bool) -> None:
         destination = self._resolve(path)
@@ -102,8 +117,14 @@ class CoreTools:
         with destination.open(mode, encoding="utf-8") as file:
             file.write(contents)
 
+    def write_text_file_tool(self, pathStr: str, contents: str, append: bool) -> None:
+        self.write_text_file(pathStr, contents, append)
+
     def read_binary_file(self, path: str) -> bytes:
         return self._resolve(path).read_bytes()
+
+    def read_binary_file_tool(self, pathStr: str) -> bytes:
+        return self.read_binary_file(pathStr)
 
     def write_binary_file(self, path: str, contents: bytes, append: bool) -> None:
         destination = self._resolve(path)
@@ -111,6 +132,9 @@ class CoreTools:
         mode = "ab" if append else "wb"
         with destination.open(mode) as file:
             file.write(contents)
+
+    def write_binary_file_tool(self, pathStr: str, contents: bytes, append: bool) -> None:
+        self.write_binary_file(pathStr, contents, append)
 
     def delete_file(self, path: str) -> None:
         self._resolve(path).unlink()
@@ -122,6 +146,9 @@ class CoreTools:
             raise FileExistsError(f"{dest_path} は既に存在します。上書き：{overwrite}")
         shutil.copyfile(source, destination)
 
+    def copy_file_tool(self, sourcePath: str, destPath: str, overwrite: bool) -> None:
+        self.copy_file(sourcePath, destPath, overwrite)
+
     def move_file(self, source_path: str, dest_path: str, overwrite: bool) -> None:
         source = self._resolve(source_path)
         destination = self._resolve(dest_path)
@@ -130,6 +157,9 @@ class CoreTools:
         if destination.exists():
             destination.unlink()
         shutil.move(str(source), str(destination))
+
+    def move_file_tool(self, sourcePath: str, destPath: str, overwrite: bool) -> None:
+        self.move_file(sourcePath, destPath, overwrite)
 
     def _listed_files(self) -> list[str]:
         git_files = self._git_ls_files()

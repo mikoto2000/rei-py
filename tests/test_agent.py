@@ -1,4 +1,5 @@
 import unittest
+import inspect
 
 from rei.agent import ReiAgent, build_agent_executor, build_langchain_tools
 from rei.core_tools import CoreTools
@@ -120,6 +121,16 @@ class AgentTest(unittest.TestCase):
         self.assertIn("memorySearch", [tool.name for tool in tools])
         self.assertIn("memorySave", [tool.name for tool in tools])
         self.assertIn("memoryForget", [tool.name for tool in tools])
+
+    def test_core_tool_schema_argument_names_match_java_tools(self):
+        tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
+        by_name = {tool.name: tool for tool in tools}
+
+        self.assertEqual(["fileName"], list(inspect.signature(by_name["findFile"].func).parameters))
+        self.assertEqual(["baseDir"], list(inspect.signature(by_name["listFile"].func).parameters))
+        self.assertEqual(["pattern", "baseDir"], list(inspect.signature(by_name["grep"].func).parameters))
+        self.assertEqual(["pathStr"], list(inspect.signature(by_name["readTextFile"].func).parameters))
+        self.assertEqual(["sourcePath", "destPath", "overwrite"], list(inspect.signature(by_name["copyFile"].func).parameters))
 
     def test_build_agent_executor_wires_openai_compatible_model_prompt_and_tools(self):
         settings = Settings(
