@@ -60,6 +60,52 @@ class WebSearchProvider(Protocol):
         raise NotImplementedError
 
 
+class WebSearchService:
+    def __init__(self, properties: WebSearchProperties, providers: dict[str, WebSearchProvider] | None = None):
+        self.properties = properties
+        self.providers = providers or {
+            "duckduckgo": DuckDuckGoHtmlProvider(),
+            "brave": BraveSearchProvider(),
+        }
+
+    def search(self, query: str, limit: int | None) -> list[WebSearchResult]:
+        if not self.properties.enabled:
+            raise RuntimeError("Web search is disabled. Set REI_WEB_SEARCH_ENABLED=true to enable it.")
+        requested_limit = self.properties.max_results if limit is None else limit
+        clamped_limit = max(1, min(requested_limit, self.properties.max_results))
+        results_by_url: dict[str, WebSearchResult] = {}
+        first_error: Exception | None = None
+
+        for provider_properties in self.configured_providers():
+            try:
+                provider_name = provider_properties.name.strip().lower()
+                provider = self.providers.get(provider_name)
+                if provider is None:
+                    raise RuntimeError(f"Unsupported web search provider: {provider_properties.name}")
+                for result in provider.search(provider_properties, query, clamped_limit, self.properties.timeout_seconds):
+                    if result.url not in results_by_url:
+                        results_by_url[result.url] = result
+            except Exception as error:
+                if first_error is None:
+                    first_error = error
+
+        if results_by_url:
+            return list(results_by_url.values())
+        if first_error is not None:
+            raise first_error
+        return []
+
+    def configured_providers(self) -> list[ProviderProperties]:
+        providers = [
+            provider
+            for provider in (self.properties.providers or [])
+            if provider is not None and provider.name is not None and provider.name.strip()
+        ]
+        if not providers:
+            raise RuntimeError(f"No web search providers are configured. enabled={self.properties.enabled}, rawProviders={self.properties.providers}")
+        return providers
+
+
 class DuckDuckGoHtmlProvider:
     def __init__(self, http_client=None):
         self.http_client = http_client or _UrlopenHttpClient()

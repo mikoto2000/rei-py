@@ -15,6 +15,7 @@ from rei.web_search import (
     WebSearchProperties,
     WebSearchQueryPlanner,
     WebSearchResult,
+    WebSearchService,
 )
 
 
@@ -422,6 +423,82 @@ class WebSearchOrchestratorTest(unittest.TestCase):
         context = orchestrator.search("spring ai", None)
 
         self.assertEqual(WebSearchPage("Title", "https://example.com", "Snippet", "2026-04-01", "Snippet"), context.primary_results[0])
+
+
+class FakeProvider:
+    def __init__(self, results=None, error: Exception | None = None):
+        self.results = results or []
+        self.error = error
+        self.calls = []
+
+    def search(self, provider, query, limit, timeout_seconds):
+        self.calls.append((provider, query, limit, timeout_seconds))
+        if self.error is not None:
+            raise self.error
+        return list(self.results)
+
+
+class WebSearchServiceTest(unittest.TestCase):
+    def test_search_requires_feature_flag(self):
+        service = WebSearchService(WebSearchProperties(enabled=False), providers={"brave": FakeProvider()})
+
+        with self.assertRaisesRegex(RuntimeError, "Web search is disabled. Set REI_WEB_SEARCH_ENABLED=true to enable it."):
+            service.search("spring ai", 3)
+
+    def test_search_dispatches_configured_providers_and_deduplicates_urls(self):
+        duck_result = WebSearchResult("Duck", "https://example.com/duck", "duck", None)
+        duplicate = WebSearchResult("Duplicate", "https://example.com/shared", "duck", None)
+        brave_result = WebSearchResult("Brave", "https://example.com/brave", "brave", "2026-04-01")
+        duck = FakeProvider([duck_result, duplicate])
+        brave = FakeProvider([duplicate, brave_result])
+        properties = WebSearchProperties(
+            enabled=True,
+            timeout_seconds=7,
+            max_results=2,
+            providers=[
+                ProviderProperties("duckduckgo", "https://html.duckduckgo.com/html/"),
+                ProviderProperties("brave", "https://api.search.brave.com/res/v1/web/search", "key"),
+            ],
+        )
+        service = WebSearchService(properties, providers={"duckduckgo": duck, "brave": brave})
+
+        results = service.search("spring ai", 99)
+
+        self.assertEqual([duck_result, duplicate, brave_result], results)
+        self.assertEqual("spring ai", duck.calls[0][1])
+        self.assertEqual(2, duck.calls[0][2])
+        self.assertEqual(7, duck.calls[0][3])
+        self.assertEqual(2, brave.calls[0][2])
+
+    def test_search_falls_back_to_later_provider_when_earlier_fails(self):
+        brave_result = WebSearchResult("Brave", "https://example.com/brave", "brave", "2026-04-01")
+        service = WebSearchService(
+            WebSearchProperties(
+                enabled=True,
+                providers=[
+                    ProviderProperties("unsupported", "https://example.com"),
+                    ProviderProperties("brave", "https://api.search.brave.com/res/v1/web/search", "key"),
+                ],
+            ),
+            providers={"unsupported": FakeProvider(error=RuntimeError("boom")), "brave": FakeProvider([brave_result])},
+        )
+
+        self.assertEqual([brave_result], service.search("spring ai", 2))
+
+    def test_search_raises_first_provider_error_when_no_results(self):
+        service = WebSearchService(
+            WebSearchProperties(enabled=True, providers=[ProviderProperties("brave", "https://api.search.brave.com/res/v1/web/search", "key")]),
+            providers={"brave": FakeProvider(error=RuntimeError("boom"))},
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            service.search("spring ai", 2)
+
+    def test_configured_providers_requires_at_least_one_valid_provider(self):
+        service = WebSearchService(WebSearchProperties(enabled=True, providers=[ProviderProperties("", "", "")]))
+
+        with self.assertRaisesRegex(RuntimeError, "No web search providers are configured."):
+            service.configured_providers()
 
 
 if __name__ == "__main__":
