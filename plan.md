@@ -116,7 +116,7 @@
 - [x] `/schedule list` を実装する。
 - [x] `/schedule add` を実装する。
 - [x] AI tools: `googleCalendarListEvents`, `googleCalendarListEventsForDate`, `googleCalendarCreateEvent` を実装する。
-- [ ] Google Tasks API client wrapper を追加する。
+- [x] Google Tasks API client wrapper を追加する。
 - [ ] Calendar / Task の API エラーをユーザー向けに整形する。
 
 ## Phase 9: Reminder
