@@ -20,6 +20,8 @@ from rei.memory_exporter import MemoryExporter
 from rei.memory_service import MemoryService
 from rei.memory_tools import MemoryTools
 from rei.paths import ReiPaths
+from rei.reminder_commands import register_reminder_commands
+from rei.reminder_service import ReminderService
 from rei.sensitive_info_detector import SensitiveInfoDetector
 from rei.schedule_commands import register_schedule_commands
 from rei.settings import Settings, load_system_prompt
@@ -122,6 +124,9 @@ def create_command_registry(
         calendar_service = GoogleCalendarService(settings, _DisabledGoogleCalendarClient())
     if calendar_service is not None:
         register_schedule_commands(registry, calendar_service)
+    reminder_service = ReminderService(SqliteConnectionFactory(resolved_paths.memory_db_path()))
+    reminder_service.initialize_schema()
+    register_reminder_commands(registry, reminder_service)
     if settings is not None and settings.memory_enabled:
         memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()

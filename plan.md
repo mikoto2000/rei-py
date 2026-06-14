@@ -124,9 +124,9 @@
 - [x] `Reminder` / `ReminderType` を移植する。
 - [x] reminder 用 DB schema を追加する。
 - [x] `ReminderService` を移植する。
-- [ ] `/reminder add` を実装する。
-- [ ] `/reminder list` を実装する。
-- [ ] `/reminder delete` を実装する。
+- [x] `/reminder add` を実装する。
+- [x] `/reminder list` を実装する。
+- [x] `/reminder delete` を実装する。
 - [ ] `ReminderJob` 相当の scheduler を実装する。
 - [ ] AI tools: `reminderCreate`, `reminderList` を実装する。
 
