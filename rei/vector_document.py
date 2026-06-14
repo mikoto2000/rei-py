@@ -137,6 +137,7 @@ class SqliteVectorStore:
         source: str | None = None,
     ) -> list[VectorDocumentSearchResult]:
         query_embedding = _normalize_embedding(embedding_client.embed_text(query))
+        query_terms = _query_terms(query)
         params: list[Any] = []
         sql = "SELECT doc_id, source, chunk_index, chunk_text, embedding_json FROM vector_document_chunks"
         if source is not None:
@@ -146,7 +147,9 @@ class SqliteVectorStore:
             rows = connection.execute(sql, params).fetchall()
         results = []
         for row in rows:
-            score = _cosine_similarity(query_embedding, json.loads(row[4]))
+            vector_score = _cosine_similarity(query_embedding, json.loads(row[4]))
+            lexical_score = _lexical_score(row[3], query_terms)
+            score = vector_score if not query_terms else (vector_score * 0.8) + (lexical_score * 0.2)
             if threshold is not None and score < threshold:
                 continue
             results.append(
@@ -174,3 +177,15 @@ def _cosine_similarity(left: list[float], right: list[float]) -> float:
     if len(left) != len(right):
         raise ValueError("embedding 次元が一致しません")
     return sum(float(a) * float(b) for a, b in zip(left, right))
+
+
+def _query_terms(query: str) -> list[str]:
+    return [term.lower() for term in (query or "").split() if term.strip()]
+
+
+def _lexical_score(text: str, query_terms: list[str]) -> float:
+    if not query_terms:
+        return 0.0
+    lower = (text or "").lower()
+    matched = sum(1 for term in query_terms if term in lower)
+    return matched / len(query_terms)

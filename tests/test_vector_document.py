@@ -133,6 +133,25 @@ class SqliteVectorStoreSearchTest(unittest.TestCase):
 
         self.assertEqual([VectorDocumentSearchResult("doc-1", "/tmp/docs/spec.md", 0, 1.0, "alpha content")], results)
 
+    def test_search_uses_lexical_score_to_break_vector_ties(self):
+        with temporary_sqlite_database() as database:
+            store = SqliteVectorStore(database.factory)
+            store.initialize_schema()
+            store.replace_document_chunks(
+                doc_id="doc-1",
+                source="/tmp/docs/spec.md",
+                ingested_at="2026-03-28T00:00:00Z",
+                chunks=[
+                    ("doc-1-0", 0, "unrelated content", [1.0, 0.0]),
+                    ("doc-1-1", 1, "spring ai tool calling", [1.0, 0.0]),
+                ],
+            )
+
+            results = store.search("spring ai", FakeEmbeddingClient({"spring ai": [1.0, 0.0]}), top_k=2)
+
+        self.assertEqual([1, 0], [result.chunk_index for result in results])
+        self.assertGreater(results[0].score, results[1].score)
+
 
 if __name__ == "__main__":
     unittest.main()
