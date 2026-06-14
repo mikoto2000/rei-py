@@ -26,6 +26,10 @@ class FakeGoogleCalendarService:
         self.calls.append(("list_events", start, end))
         return [_event()]
 
+    def create_event(self, summary, start, end, location, description):
+        self.calls.append(("create_event", summary, start, end, location, description))
+        return _event()
+
     def parse_datetime(self, value):
         parsed = datetime.fromisoformat(value)
         if parsed.tzinfo is None:
@@ -114,6 +118,46 @@ class ScheduleCommandsTest(unittest.TestCase):
 
         self.assertEqual(0, exit_code)
         self.assertEqual("予定はありません\n", stdout.getvalue())
+
+    def test_schedule_add_delegates_to_service(self):
+        service = FakeGoogleCalendarService()
+        registry = CommandRegistry()
+        register_schedule_commands(registry, service)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch(
+            "/schedule add --start 2026-03-23T09:00:00+09:00 --end 2026-03-23T10:00:00+09:00 "
+            "--location 会議室 --description 朝の会議 設計 レビュー",
+            stdout=stdout,
+            stderr=io.StringIO(),
+        )
+
+        start = datetime(2026, 3, 23, 9, 0, tzinfo=timezone(timedelta(hours=9)))
+        end = datetime(2026, 3, 23, 10, 0, tzinfo=timezone(timedelta(hours=9)))
+        self.assertEqual(0, exit_code)
+        self.assertEqual([("create_event", "設計 レビュー", start, end, "会議室", "朝の会議")], service.calls)
+        self.assertEqual("作成しました: event-1 | 朝会 | 2026-03-23T09:00:00+09:00\n", stdout.getvalue())
+
+    def test_schedule_add_prints_user_facing_error(self):
+        class FailingGoogleCalendarService(FakeGoogleCalendarService):
+            def create_event(self, summary, start, end, location, description):
+                raise RuntimeError("Google Calendar integration is disabled")
+
+        registry = CommandRegistry()
+        register_schedule_commands(registry, FailingGoogleCalendarService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch(
+            "/schedule add --start 2026-03-23T09:00:00+09:00 --end 2026-03-23T10:00:00+09:00 設計",
+            stdout=stdout,
+            stderr=io.StringIO(),
+        )
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(
+            "[error] Google Calendar への予定追加に失敗しました: Google Calendar integration is disabled\n",
+            stdout.getvalue(),
+        )
 
 
 def _event():

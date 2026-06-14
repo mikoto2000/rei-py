@@ -27,6 +27,8 @@ class _ScheduleCommand:
             return self._refresh_token(stdout)
         if subcommand == "list":
             return self._list(args[1:], stdout, stderr)
+        if subcommand == "add":
+            return self._add(args[1:], stdout, stderr)
         print(f"[error] unknown schedule command: {subcommand}", file=stderr)
         return 2
 
@@ -70,6 +72,32 @@ class _ScheduleCommand:
             print(f"{event.id} | {event.start} | {event.end} | {event.summary} | {event.location}", file=stdout)
         return 0
 
+    def _add(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        parser = _ScheduleArgumentParser(prog="/schedule add", stderr=stderr, add_help=False)
+        parser.add_argument("--start", required=True)
+        parser.add_argument("--end", required=True)
+        parser.add_argument("--location")
+        parser.add_argument("--description")
+        parser.add_argument("title_parts", nargs="+")
+        try:
+            parsed = parser.parse_args(args)
+        except SystemExit as error:
+            return int(error.code)
+        try:
+            start = self.google_calendar_service.parse_datetime(parsed.start)
+            end = self.google_calendar_service.parse_datetime(parsed.end)
+            created = self.google_calendar_service.create_event(
+                " ".join(parsed.title_parts),
+                start,
+                end,
+                parsed.location,
+                parsed.description,
+            )
+            print(f"作成しました: {created.id} | {created.summary} | {start.isoformat()}", file=stdout)
+        except RuntimeError as error:
+            print(f"[error] {_user_facing_message(error, 'Google Calendar への予定追加に失敗しました')}", file=stdout)
+        return 0
+
 
 class _ScheduleArgumentParser(argparse.ArgumentParser):
     def __init__(self, *args, stderr: TextIO, **kwargs):
@@ -88,3 +116,15 @@ def _one_day():
     from datetime import timedelta
 
     return timedelta(days=1)
+
+
+def _user_facing_message(error: BaseException, fallback: str) -> str:
+    root = error
+    while root.__cause__ is not None:
+        root = root.__cause__
+    message = str(root) or str(error)
+    if not message:
+        return fallback
+    if message == fallback or message.startswith(fallback + ":"):
+        return message
+    return f"{fallback}: {message}"
