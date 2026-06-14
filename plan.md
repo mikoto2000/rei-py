@@ -73,7 +73,7 @@
 - [x] `MemoryService` を移植する。
 - [x] `SensitiveInfoDetector` を移植する。
 - [x] `MemoryConflictResolver` を移植する。
-- [ ] `MemoryConsolidatorService` を移植する。
+- [x] `MemoryConsolidatorService` を移植する。
 - [ ] `MemoryExporter` を移植する。
 - [ ] `/memory list` を実装する。
 - [ ] `/memory search` を実装する。

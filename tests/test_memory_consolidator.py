@@ -46,6 +46,46 @@ class MemoryConsolidatorServiceTest(unittest.TestCase):
 
         self.assertEqual(["b", "d"], [memory.id for memory in selected])
 
+    def test_summarize_uses_llm_and_truncates_to_max_length(self):
+        service = MemoryConsolidatorService(llm_client=lambda prompt: "abcdef", summarize_max_length=3)
+
+        self.assertEqual("abc", service.summarize(["one", "two"]))
+
+    def test_summarize_returns_empty_for_empty_conversation(self):
+        self.assertEqual("", MemoryConsolidatorService().summarize([]))
+
+    def test_extract_candidates_uses_llm_json_from_recent_chat_history(self):
+        class Repository:
+            def find_recent_chat_history(self, *, limit):
+                return [{"role": "human", "content": "prefers vim"}]
+
+        service = MemoryConsolidatorService(
+            conversation_history_repository=Repository(),
+            llm_client=lambda prompt: '[{"content":"prefers vim","type":"USER_PREFERENCE","scope":"LONG_TERM"}]',
+        )
+
+        candidates = service.extract_candidates()
+
+        self.assertEqual(["prefers vim"], [memory.content for memory in candidates])
+        self.assertEqual(MemoryType.USER_PREFERENCE, candidates[0].type)
+
+    def test_extract_candidates_falls_back_to_recent_messages_when_llm_returns_no_json(self):
+        class Repository:
+            def find_recent_chat_history(self, *, limit):
+                return [
+                    {"role": "human", "content": "old"},
+                    {"role": "ai", "content": "new answer"},
+                ]
+
+        service = MemoryConsolidatorService(
+            conversation_history_repository=Repository(),
+            llm_client=lambda prompt: "not json",
+        )
+
+        candidates = service.extract_candidates()
+
+        self.assertEqual(["new answer", "old"], [memory.content for memory in candidates])
+
 
 def _memory(memory_id, confidence, status):
     return Memory(
