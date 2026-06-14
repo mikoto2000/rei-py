@@ -12,6 +12,7 @@ class FakeMemoryService:
         self.memories = memories
         self.search_calls = []
         self.updated_statuses = []
+        self.saved_memories = []
 
     def list_active_with_expiry_check(self):
         return self.memories
@@ -26,6 +27,24 @@ class FakeMemoryService:
     def update_status(self, memory_id, status):
         self.updated_statuses.append((memory_id, status))
         return True
+
+    def save(self, memory):
+        self.saved_memories.append(memory)
+        return memory
+
+
+class FakeConsolidator:
+    def __init__(self, candidates=None, summary="summary"):
+        self.candidates = [] if candidates is None else candidates
+        self.summary = summary
+        self.summarize_calls = []
+
+    def extract_candidates(self):
+        return self.candidates
+
+    def summarize(self, conversation):
+        self.summarize_calls.append(conversation)
+        return self.summary
 
 
 class FakeMemoryExporter:
@@ -171,6 +190,34 @@ class MemoryCommandsTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual(["out"], [str(path) for path in exporter.export_dirs])
         self.assertEqual("エクスポート完了: latest.md\n件数: 2\n", stdout.getvalue())
+
+    def test_memory_summarize_does_not_save_without_approve(self):
+        service = FakeMemoryService([])
+        consolidator = FakeConsolidator([_memory("1", "msg")], summary="summary")
+        registry = CommandRegistry()
+        register_memory_commands(registry, service, memory_consolidator=consolidator)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory summarize", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual([["msg"]], consolidator.summarize_calls)
+        self.assertEqual([], service.saved_memories)
+        self.assertEqual("summary\n要約は未保存です。保存するには --approve を指定してください\n", stdout.getvalue())
+
+    def test_memory_summarize_saves_when_approved(self):
+        service = FakeMemoryService([])
+        consolidator = FakeConsolidator([_memory("1", "msg")], summary="summary")
+        registry = CommandRegistry()
+        register_memory_commands(registry, service, memory_consolidator=consolidator)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory summarize --approve", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(1, len(service.saved_memories))
+        self.assertEqual(MemoryType.EPISODE_SUMMARY, service.saved_memories[0].type)
+        self.assertEqual("要約を記憶として保存しました\n", stdout.getvalue().splitlines(keepends=True)[-1])
 
 
 def _memory(memory_id, content, status=MemoryStatus.ACTIVE):

@@ -79,7 +79,7 @@
 - [x] `/memory search` を実装する。
 - [x] `/memory forget` を実装する。
 - [x] `/memory export` を実装する。
-- [ ] `/memory summarize` を実装する。
+- [x] `/memory summarize` を実装する。
 - [ ] `/memory consolidate` を実装する。
 - [ ] auto-trigger 条件を実装する。
 - [ ] consolidation suggestion を chat 後に表示する。

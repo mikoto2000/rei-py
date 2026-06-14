@@ -5,17 +5,27 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from rei.commands import CommandRegistry
-from rei.memory_models import MemoryStatus
+from rei.memory_models import Memory, MemoryScope, MemoryStatus, MemoryType
 
 
-def register_memory_commands(registry: CommandRegistry, memory_service: Any, memory_exporter: Any | None = None) -> None:
-    registry.register("memory", "記憶管理コマンド", _MemoryCommand(memory_service, memory_exporter).run)
+def register_memory_commands(
+    registry: CommandRegistry,
+    memory_service: Any,
+    memory_exporter: Any | None = None,
+    memory_consolidator: Any | None = None,
+) -> None:
+    registry.register(
+        "memory",
+        "記憶管理コマンド",
+        _MemoryCommand(memory_service, memory_exporter, memory_consolidator).run,
+    )
 
 
 @dataclass(frozen=True)
 class _MemoryCommand:
     memory_service: Any
     memory_exporter: Any | None = None
+    memory_consolidator: Any | None = None
 
     def run(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
         if not args:
@@ -30,6 +40,8 @@ class _MemoryCommand:
             return self._forget(args[1:], stdout)
         if subcommand == "export":
             return self._export(args[1:], stdout, stderr)
+        if subcommand == "summarize":
+            return self._summarize(args[1:], stdout, stderr)
         print(f"[error] unknown memory command: {subcommand}", file=stderr)
         return 2
 
@@ -103,6 +115,40 @@ class _MemoryCommand:
         print(f"エクスポート完了: {result.latest_md}", file=stdout)
         print(f"件数: {result.count}", file=stdout)
         return 0
+
+    def _summarize(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        if self.memory_consolidator is None:
+            print("[error] memory consolidator is not configured", file=stderr)
+            return 1
+        approve = "--approve" in args or "--save" in args
+        try:
+            candidates = self.memory_consolidator.extract_candidates()
+            if not candidates:
+                print("要約対象の会話履歴がありません", file=stdout)
+                return 0
+            summary = self.memory_consolidator.summarize([memory.content for memory in candidates])
+            print(summary, file=stdout)
+            if not approve:
+                print("要約は未保存です。保存するには --approve を指定してください", file=stdout)
+                return 0
+            self.memory_service.save(
+                Memory(
+                    id=None,
+                    content=summary,
+                    type=MemoryType.EPISODE_SUMMARY,
+                    scope=MemoryScope.SHORT_TERM,
+                    status=MemoryStatus.CANDIDATE,
+                    confidence=0.8,
+                    expires_at=None,
+                    created_at=None,
+                    updated_at=None,
+                )
+            )
+            print("要約を記憶として保存しました", file=stdout)
+            return 0
+        except RuntimeError as error:
+            print(f"[error] {error}", file=stdout)
+            return 0
 
 
 def _content_preview(content: str | None) -> str:
