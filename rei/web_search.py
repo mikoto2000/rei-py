@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Protocol
@@ -70,6 +71,51 @@ class DuckDuckGoHtmlProvider:
                 continue
             results.append(WebSearchResult(item.title, url, item.snippet, None))
         return results
+
+
+class BraveSearchProvider:
+    def __init__(self, http_client=None):
+        self.http_client = http_client or _UrlopenHttpClient()
+
+    def search(
+        self,
+        provider: ProviderProperties,
+        query: str,
+        limit: int,
+        timeout_seconds: int,
+    ) -> list[WebSearchResult]:
+        if provider.api_key is None or not provider.api_key.strip():
+            raise RuntimeError("Web search API key is not configured for provider brave.")
+        url = f"{provider.base_url}?q={quote_plus(query)}&count={limit}"
+        response = self.http_client.get(
+            url,
+            timeout=timeout_seconds,
+            headers={"Accept": "application/json", "X-Subscription-Token": provider.api_key},
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"Web search failed with status {response.status_code}: {response.text}")
+        return self.parse_results(response.text, limit)
+
+    def parse_results(self, response_body: str, limit: int) -> list[WebSearchResult]:
+        root = json.loads(response_body or "{}")
+        results = root.get("web", {}).get("results", [])
+        if not isinstance(results, list):
+            return []
+        parsed = []
+        for result in results:
+            if len(parsed) >= limit:
+                break
+            if not isinstance(result, dict):
+                continue
+            parsed.append(
+                WebSearchResult(
+                    str(result.get("title") or ""),
+                    str(result.get("url") or ""),
+                    str(result.get("description") or ""),
+                    result.get("age"),
+                )
+            )
+        return parsed
 
 
 @dataclass

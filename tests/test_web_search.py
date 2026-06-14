@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from rei.web_search import DuckDuckGoHtmlProvider, ProviderProperties, WebSearchProperties, WebSearchResult
+from rei.web_search import BraveSearchProvider, DuckDuckGoHtmlProvider, ProviderProperties, WebSearchProperties, WebSearchResult
 
 
 class WebSearchModelTest(unittest.TestCase):
@@ -123,6 +123,81 @@ class DuckDuckGoHtmlProviderTest(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "Web search failed with status 500: error"):
             provider.search(ProviderProperties("duckduckgo", "https://html.duckduckgo.com/html/"), "spring ai", 2, 10)
+
+
+class BraveSearchProviderTest(unittest.TestCase):
+    def test_search_calls_brave_endpoint_and_parses_results(self):
+        http_client = FakeWebSearchHttpClient(
+            FakeWebSearchHttpResponse(
+                200,
+                """
+                {
+                  "web": {
+                    "results": [
+                      {
+                        "title": "Spring AI",
+                        "url": "https://example.com/spring-ai",
+                        "description": "Spring AI official documentation",
+                        "age": "2026-04-01"
+                      },
+                      {
+                        "title": "Brave result",
+                        "url": "https://example.com/brave",
+                        "description": "Brave snippet"
+                      }
+                    ]
+                  }
+                }
+                """,
+            )
+        )
+        provider = BraveSearchProvider(http_client=http_client)
+
+        results = provider.search(
+            ProviderProperties("brave", "https://api.search.brave.com/res/v1/web/search", "test-key"),
+            "spring ai",
+            2,
+            timeout_seconds=10,
+        )
+
+        self.assertEqual("https://api.search.brave.com/res/v1/web/search?q=spring+ai&count=2", http_client.requests[0][0])
+        self.assertEqual(
+            {"Accept": "application/json", "X-Subscription-Token": "test-key"},
+            http_client.requests[0][2],
+        )
+        self.assertEqual(
+            [
+                WebSearchResult("Spring AI", "https://example.com/spring-ai", "Spring AI official documentation", "2026-04-01"),
+                WebSearchResult("Brave result", "https://example.com/brave", "Brave snippet", None),
+            ],
+            results,
+        )
+
+    def test_search_requires_api_key(self):
+        provider = BraveSearchProvider()
+
+        with self.assertRaisesRegex(RuntimeError, "Web search API key is not configured for provider brave."):
+            provider.search(ProviderProperties("brave", "https://api.search.brave.com/res/v1/web/search", ""), "spring ai", 2, 10)
+
+    def test_parse_results_returns_empty_when_web_results_are_missing(self):
+        provider = BraveSearchProvider()
+
+        self.assertEqual([], provider.parse_results("{}", 3))
+
+    def test_parse_results_limits_count(self):
+        provider = BraveSearchProvider()
+
+        results = provider.parse_results(
+            """
+            {"web":{"results":[
+              {"title":"One","url":"https://example.com/1","description":"one"},
+              {"title":"Two","url":"https://example.com/2","description":"two"}
+            ]}}
+            """,
+            1,
+        )
+
+        self.assertEqual(["https://example.com/1"], [result.url for result in results])
 
 
 if __name__ == "__main__":

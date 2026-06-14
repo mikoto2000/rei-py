@@ -168,7 +168,7 @@
 - [x] AI tool: `fetchUrlContent` を実装する。
 - [x] Web search provider interface を追加する。
 - [x] DuckDuckGo HTML provider を移植する。
-- [ ] Brave Search provider を移植する。
+- [x] Brave Search provider を移植する。
 - [ ] `WebPageFetcher` を移植する。
 - [ ] `WebPageExtractor` を移植する。
 - [ ] `WebSearchAggregator` を移植する。
