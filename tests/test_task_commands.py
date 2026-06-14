@@ -3,7 +3,7 @@ import unittest
 from datetime import date, datetime, timezone
 
 from rei.commands import CommandRegistry
-from rei.task_models import Task, TaskStatus
+from rei.task_models import Task, TaskQuery, TaskStatus
 from rei.task_commands import register_task_commands
 
 
@@ -17,6 +17,10 @@ class FakeTaskService:
     def add(self, title, due_date, priority, tags):
         self.calls.append(("add", title, due_date, priority, tags))
         return _task(1, title, due_date, priority, tags)
+
+    def list_open(self, query=None):
+        self.calls.append(("list_open", query))
+        return [_task(2, "定例MTG", None, 1, ["meeting"])]
 
 
 class TaskCommandsTest(unittest.TestCase):
@@ -67,6 +71,39 @@ class TaskCommandsTest(unittest.TestCase):
             "[error] Google Tasks へのタスク追加に失敗しました: Google Task integration is disabled\n",
             stdout.getvalue(),
         )
+
+    def test_task_list_prints_tasks_and_builds_query(self):
+        service = FakeTaskService()
+        registry = CommandRegistry()
+        register_task_commands(registry, service)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch(
+            "/task list --priority 2 --tag backend --due-before 2026-03-31",
+            stdout=stdout,
+            stderr=io.StringIO(),
+        )
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(
+            [("list_open", TaskQuery(priority=2, tag="backend", due_before=date(2026, 3, 31)))],
+            service.calls,
+        )
+        self.assertEqual("2 | 1 |  | 定例MTG | meeting\n", stdout.getvalue())
+
+    def test_task_list_prints_empty_message(self):
+        class EmptyTaskService(FakeTaskService):
+            def list_open(self, query=None):
+                return []
+
+        registry = CommandRegistry()
+        register_task_commands(registry, EmptyTaskService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/task list", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("未完了タスクはありません\n", stdout.getvalue())
 
 
 def _task(task_id, title, due_date=None, priority=3, tags=None, status=TaskStatus.OPEN):

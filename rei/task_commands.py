@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any, TextIO
 
 from rei.commands import CommandRegistry
+from rei.task_models import TaskQuery
 
 
 def register_task_commands(registry: CommandRegistry, task_service: Any) -> None:
@@ -25,6 +26,8 @@ class _TaskCommand:
             return self._auth(stdout)
         if subcommand == "add":
             return self._add(args[1:], stdout, stderr)
+        if subcommand == "list":
+            return self._list(args[1:], stdout, stderr)
         print(f"[error] unknown task command: {subcommand}", file=stderr)
         return 2
 
@@ -49,6 +52,25 @@ class _TaskCommand:
             print(f"追加: {created.id} | {created.title}", file=stdout)
         except RuntimeError as error:
             print(f"[error] {_user_facing_message(error, 'Google Tasks へのタスク追加に失敗しました')}", file=stdout)
+        return 0
+
+    def _list(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        parser = _TaskArgumentParser(prog="/task list", stderr=stderr, add_help=False)
+        parser.add_argument("--priority", type=int)
+        parser.add_argument("--tag")
+        parser.add_argument("--due-before", dest="due_before", type=_parse_date)
+        try:
+            parsed = parser.parse_args(args)
+        except SystemExit as error:
+            return int(error.code)
+        tasks = self.task_service.list_open(TaskQuery(parsed.priority, parsed.tag, parsed.due_before))
+        if not tasks:
+            print("未完了タスクはありません", file=stdout)
+            return 0
+        for task in tasks:
+            due_date = "" if task.due_date is None else task.due_date.isoformat()
+            tags = ",".join(task.tags)
+            print(f"{task.id} | {task.priority} | {due_date} | {task.title} | {tags}", file=stdout)
         return 0
 
 

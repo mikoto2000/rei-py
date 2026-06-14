@@ -102,7 +102,7 @@
 - [x] `TaskService` を移植する。
 - [x] `/task auth` を実装する。
 - [x] `/task add` を実装する。
-- [ ] `/task list` を実装する。
+- [x] `/task list` を実装する。
 - [ ] `/task done` を実装する。
 - [ ] `/task delete` を実装する。
 - [ ] AI tools: `taskList`, `taskCreate`, `taskUpdate`, `taskComplete`, `taskUpdateDeadline`, `taskDelete` を実装する。
