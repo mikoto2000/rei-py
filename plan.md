@@ -100,7 +100,7 @@
 - [x] Java 版 `Task` / `TaskStatus` / `TaskQuery` を移植する。
 - [x] タスク永続化先を決める。Google Tasks とローカル DB の責務を分ける。
 - [x] `TaskService` を移植する。
-- [ ] `/task auth` を実装する。
+- [x] `/task auth` を実装する。
 - [ ] `/task add` を実装する。
 - [ ] `/task list` を実装する。
 - [ ] `/task done` を実装する。

@@ -21,6 +21,8 @@ from rei.paths import ReiPaths
 from rei.sensitive_info_detector import SensitiveInfoDetector
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
+from rei.task_commands import register_task_commands
+from rei.task_service import TaskService
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -69,6 +71,7 @@ def create_command_registry(
     model_holder: ModelHolder,
     settings: Settings | None = None,
     paths: ReiPaths | None = None,
+    task_service: object | None = None,
 ) -> CommandRegistry:
     registry = CommandRegistry()
     resolved_paths = paths or ReiPaths()
@@ -77,6 +80,7 @@ def create_command_registry(
         models_service = OpenAiCompatibleModelsService(lambda: OpenAiModelsClient(settings))
     register_chat_commands(registry, agent, model_holder, models_service=models_service)
     register_config_commands(registry, ExternalConfigFileService(resolved_paths))
+    register_task_commands(registry, task_service or TaskService())
     if settings is not None and settings.memory_enabled:
         memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()

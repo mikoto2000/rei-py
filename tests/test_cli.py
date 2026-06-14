@@ -102,6 +102,23 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual("保存済みの記憶はありません\n", stdout.getvalue())
 
+    def test_create_command_registry_registers_task_command(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        class FakeTaskService:
+            def authorize(self):
+                pass
+
+        registry = create_command_registry(FakeAgent(), ModelHolder("model-a"), task_service=FakeTaskService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/task auth", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("Google Tasks の認可が完了しました\n", stdout.getvalue())
+
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:
             def invoke(self, payload):
