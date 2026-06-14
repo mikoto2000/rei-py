@@ -86,11 +86,27 @@ class CoreTools:
     def read_text_file(self, path: str) -> list[str]:
         return self._resolve(path).read_text(encoding="utf-8").splitlines()
 
+    def read_pdf_file(self, path: str) -> str:
+        data = self._resolve(path).read_bytes()
+        text = data.decode("latin-1", errors="ignore")
+        literals = re.findall(r"\(((?:\\.|[^\\)])*)\)\s*Tj", text)
+        return "\n".join(_decode_pdf_literal(literal) for literal in literals if literal)
+
     def write_text_file(self, path: str, contents: str, append: bool) -> None:
         destination = self._resolve(path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         mode = "a" if append else "w"
         with destination.open(mode, encoding="utf-8") as file:
+            file.write(contents)
+
+    def read_binary_file(self, path: str) -> bytes:
+        return self._resolve(path).read_bytes()
+
+    def write_binary_file(self, path: str, contents: bytes, append: bool) -> None:
+        destination = self._resolve(path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        mode = "ab" if append else "wb"
+        with destination.open(mode) as file:
             file.write(contents)
 
     def delete_file(self, path: str) -> None:
@@ -154,3 +170,19 @@ class CoreTools:
 
     def _normalize_relative(self, path: Path) -> str:
         return path.as_posix().strip("/")
+
+
+def _decode_pdf_literal(value: str) -> str:
+    replacements = {
+        r"\(": "(",
+        r"\)": ")",
+        r"\\": "\\",
+        r"\n": "\n",
+        r"\r": "\r",
+        r"\t": "\t",
+        r"\b": "\b",
+        r"\f": "\f",
+    }
+    for source, replacement in replacements.items():
+        value = value.replace(source, replacement)
+    return value

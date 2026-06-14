@@ -85,7 +85,10 @@ class AgentTest(unittest.TestCase):
                 "listFile",
                 "grep",
                 "readTextFile",
+                "readPdfFile",
                 "writeTextFile",
+                "readBinaryFile",
+                "writeBinaryFile",
                 "deleteFile",
                 "copyFile",
                 "moveFile",
@@ -165,7 +168,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual("system prompt", FakePrompt.messages[0][1])
         self.assertEqual("chat_history", FakePrompt.messages[1].variable_name)
         self.assertEqual("agent_scratchpad", FakePrompt.messages[3].variable_name)
-        self.assertEqual(12, len(created_agents[0][1]))
+        self.assertEqual(15, len(created_agents[0][1]))
 
     def test_rei_agent_invokes_executor_with_chat_history_and_trims_it(self):
         executor = FakeExecutor(agent="agent", tools=[])

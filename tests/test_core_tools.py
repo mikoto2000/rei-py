@@ -39,6 +39,32 @@ class CoreToolsTest(unittest.TestCase):
             self.assertEqual(["notes/target.txt:2:beta"], tools.grep("beta", "notes"))
             self.assertEqual(["alpha", "beta"], tools.read_text_file("notes/target.txt"))
 
+    def test_read_pdf_file_extracts_literal_text(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            pdf = root / "sample.pdf"
+            pdf.write_bytes(
+                b"%PDF-1.4\n"
+                b"1 0 obj <<>> endobj\n"
+                b"2 0 obj << /Length 43 >> stream\n"
+                b"BT /F1 12 Tf 72 720 Td (PDF reading test) Tj ET\n"
+                b"endstream endobj\n"
+                b"%%EOF\n"
+            )
+            tools = CoreTools(working_directory=root)
+
+            self.assertIn("PDF reading test", tools.read_pdf_file("sample.pdf"))
+
+    def test_read_and_write_binary_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            tools = CoreTools(working_directory=root)
+
+            tools.write_binary_file("data.bin", b"\x00\x01", append=False)
+            tools.write_binary_file("data.bin", b"\x02", append=True)
+
+            self.assertEqual(b"\x00\x01\x02", tools.read_binary_file("data.bin"))
+
     def test_write_copy_move_and_delete_text_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tools = CoreTools(working_directory=Path(tmpdir))
