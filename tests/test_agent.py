@@ -93,6 +93,31 @@ class AgentTest(unittest.TestCase):
             [tool.name for tool in tools],
         )
 
+    def test_build_langchain_tools_includes_memory_tools_when_provided(self):
+        class FakeMemoryTools:
+            def memory_list(self):
+                pass
+
+            def memory_search(self, query, limit=10):
+                pass
+
+            def memory_save(self, content, type="KNOWLEDGE", scope="SHORT_TERM", confidence=0.8):
+                pass
+
+            def memory_forget(self, memory_id):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            memory_tools=FakeMemoryTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("memoryList", [tool.name for tool in tools])
+        self.assertIn("memorySearch", [tool.name for tool in tools])
+        self.assertIn("memorySave", [tool.name for tool in tools])
+        self.assertIn("memoryForget", [tool.name for tool in tools])
+
     def test_build_agent_executor_wires_openai_compatible_model_prompt_and_tools(self):
         settings = Settings(
             openai_base_url="https://example.test/v1",

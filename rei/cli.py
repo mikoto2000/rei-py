@@ -16,6 +16,7 @@ from rei.memory_conflict_resolver import MemoryConflictResolver
 from rei.memory_consolidator import MemoryConsolidatorService
 from rei.memory_exporter import MemoryExporter
 from rei.memory_service import MemoryService
+from rei.memory_tools import MemoryTools
 from rei.paths import ReiPaths
 from rei.sensitive_info_detector import SensitiveInfoDetector
 from rei.settings import Settings, load_system_prompt
@@ -42,12 +43,19 @@ def create_agent(
     resolved_paths = paths or ReiPaths()
     repository = None
     chat_history = []
+    memory_tools = None
     if resolved_settings.memory_enabled:
         repository = ConversationHistoryRepository(SqliteConnectionFactory(resolved_paths.memory_db_path()))
         if resolved_settings.chat_memory_initialize_schema == "always":
             repository.initialize_schema()
         chat_history = repository.find_recent_chat_history(limit=resolved_settings.chat_memory_max_messages)
-    executor = executor_factory(resolved_settings, system_prompt_loader())
+        memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
+        memory_service.initialize_schema()
+        memory_tools = MemoryTools(memory_service)
+    try:
+        executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools)
+    except TypeError:
+        executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,

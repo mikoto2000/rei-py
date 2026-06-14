@@ -24,6 +24,13 @@ _TOOL_SPECS = [
     ("moveFile", "ファイルを移動します。", "move_file"),
 ]
 
+_MEMORY_TOOL_SPECS = [
+    ("memoryList", "保存済みのアクティブな記憶を一覧します。", "memory_list"),
+    ("memorySearch", "保存済みの記憶を検索します。", "memory_search"),
+    ("memorySave", "重要な情報を記憶として保存します。", "memory_save"),
+    ("memoryForget", "指定した記憶を削除済みにします。", "memory_forget"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -33,17 +40,22 @@ class ChatStreamEvent:
 
 def build_langchain_tools(
     core_tools: CoreTools | None = None,
+    memory_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
     structured_tool = structured_tool_cls or _import_structured_tool()
+    specs = [(tools, _TOOL_SPECS)]
+    if memory_tools is not None:
+        specs.append((memory_tools, _MEMORY_TOOL_SPECS))
     return [
         structured_tool.from_function(
-            func=getattr(tools, method_name),
+            func=getattr(tool_source, method_name),
             name=name,
             description=description,
         )
-        for name, description, method_name in _TOOL_SPECS
+        for tool_source, tool_specs in specs
+        for name, description, method_name in tool_specs
     ]
 
 
@@ -58,6 +70,7 @@ def build_agent_executor(
     agent_factory: Any | None = None,
     executor_cls: Any | None = None,
     structured_tool_cls: Any | None = None,
+    memory_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -72,7 +85,7 @@ def build_agent_executor(
         temperature=settings.temperature,
         streaming=True,
     )
-    tools = build_langchain_tools(core_tools, structured_tool_cls=structured_tool_cls)
+    tools = build_langchain_tools(core_tools, memory_tools=memory_tools, structured_tool_cls=structured_tool_cls)
     prompt = prompt_cls.from_messages(
         [
             ("system", system_prompt),

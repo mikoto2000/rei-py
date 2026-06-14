@@ -83,7 +83,7 @@
 - [x] `/memory consolidate` を実装する。
 - [x] auto-trigger 条件を実装する。
 - [x] consolidation suggestion を chat 後に表示する。
-- [ ] memory 関連 AI ツールを LangChain tool として登録する。
+- [x] memory 関連 AI ツールを LangChain tool として登録する。
 
 ## Phase 6: Core Tools の完全移植
 
