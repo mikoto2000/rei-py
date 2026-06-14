@@ -44,6 +44,7 @@ from rei.shell import Shell
 from rei.task_commands import register_task_commands
 from rei.task_service import TaskService
 from rei.task_tools import TaskTools
+from rei.url_fetch import UrlContentFetchService, UrlContentFetchTools, UrlValidator
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -108,6 +109,7 @@ def create_agent(
             memory_service=briefing_memory_service,
         )
     )
+    url_fetch_tools = UrlContentFetchTools(UrlContentFetchService(UrlValidator()))
     try:
         executor = executor_factory(
             resolved_settings,
@@ -118,6 +120,7 @@ def create_agent(
             reminder_tools=reminder_tools,
             feed_tools=feed_tools,
             briefing_tools=briefing_tools,
+            url_fetch_tools=url_fetch_tools,
         )
     except TypeError:
         try:
@@ -162,7 +165,14 @@ def create_agent(
                                         briefing_tools=briefing_tools,
                                     )
                                 except TypeError:
-                                    executor = executor_factory(resolved_settings, system_prompt_loader())
+                                    try:
+                                        executor = executor_factory(
+                                            resolved_settings,
+                                            system_prompt_loader(),
+                                            url_fetch_tools=url_fetch_tools,
+                                        )
+                                    except TypeError:
+                                        executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,

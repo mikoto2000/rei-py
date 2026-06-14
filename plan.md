@@ -165,7 +165,7 @@
 
 - [x] `UrlValidator` を移植する。
 - [x] `UrlContentFetchService` を移植する。
-- [ ] AI tool: `fetchUrlContent` を実装する。
+- [x] AI tool: `fetchUrlContent` を実装する。
 - [ ] Web search provider interface を追加する。
 - [ ] DuckDuckGo HTML provider を移植する。
 - [ ] Brave Search provider を移植する。

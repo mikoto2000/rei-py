@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from rei.url_fetch import UrlContentFetchResult, UrlContentFetchService, UrlValidator
+from rei.url_fetch import UrlContentFetchResult, UrlContentFetchService, UrlContentFetchTools, UrlValidator
 
 
 class FakeHttpResponse:
@@ -147,6 +147,28 @@ class UrlContentFetchServiceTest(unittest.TestCase):
         self.assertFalse(result.success)
         self.assertEqual("EXTRACTION_ERROR", result.error_type)
         self.assertEqual("Response body is empty", result.error_message)
+
+
+class FakeUrlContentFetchService:
+    def __init__(self, result):
+        self.result = result
+        self.urls = []
+
+    def fetch(self, url):
+        self.urls.append(url)
+        return self.result
+
+
+class UrlContentFetchToolsTest(unittest.TestCase):
+    def test_fetch_url_content_delegates_to_service(self):
+        expected = UrlContentFetchResult.success_result("page body")
+        service = FakeUrlContentFetchService(expected)
+        tools = UrlContentFetchTools(service)
+
+        actual = tools.fetch_url_content("https://example.com")
+
+        self.assertEqual(expected, actual)
+        self.assertEqual(["https://example.com"], service.urls)
 
 
 if __name__ == "__main__":

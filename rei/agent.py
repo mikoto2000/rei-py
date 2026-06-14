@@ -67,6 +67,10 @@ _BRIEFING_TOOL_SPECS = [
     ("dailyBriefing", "今日の日次ブリーフィングを返します。予定、未完了タスク、リマインダー、関連文書、注意点、次アクションをまとめて確認できます。", "daily_briefing"),
 ]
 
+_URL_FETCH_TOOL_SPECS = [
+    ("fetchUrlContent", "指定した URL の内容を読み込みます。http/https のみ対応します。", "fetch_url_content"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -82,6 +86,7 @@ def build_langchain_tools(
     reminder_tools: Any | None = None,
     feed_tools: Any | None = None,
     briefing_tools: Any | None = None,
+    url_fetch_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -99,6 +104,8 @@ def build_langchain_tools(
         specs.append((feed_tools, _FEED_TOOL_SPECS))
     if briefing_tools is not None:
         specs.append((briefing_tools, _BRIEFING_TOOL_SPECS))
+    if url_fetch_tools is not None:
+        specs.append((url_fetch_tools, _URL_FETCH_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -127,6 +134,7 @@ def build_agent_executor(
     reminder_tools: Any | None = None,
     feed_tools: Any | None = None,
     briefing_tools: Any | None = None,
+    url_fetch_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -149,6 +157,7 @@ def build_agent_executor(
         reminder_tools=reminder_tools,
         feed_tools=feed_tools,
         briefing_tools=briefing_tools,
+        url_fetch_tools=url_fetch_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

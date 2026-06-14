@@ -441,6 +441,35 @@ class CliTest(unittest.TestCase):
 
         self.assertIsNotNone(captured["briefing_tools"])
 
+    def test_create_agent_passes_url_fetch_tools_to_executor_factory(self):
+        captured = {}
+
+        class FakeExecutor:
+            def invoke(self, payload):
+                return {"output": "answer"}
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=False,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            create_agent(
+                settings=settings,
+                paths=ReiPaths(Path(tmpdir)),
+                executor_factory=lambda settings, system_prompt, url_fetch_tools=None: captured.setdefault(
+                    "url_fetch_tools", url_fetch_tools
+                )
+                or FakeExecutor(),
+                system_prompt_loader=lambda: "system",
+            )
+
+        self.assertIsNotNone(captured["url_fetch_tools"])
+
     def test_create_agent_injects_persisted_chat_history(self):
         class FakeExecutor:
             def invoke(self, payload):

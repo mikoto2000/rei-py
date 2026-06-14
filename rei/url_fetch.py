@@ -79,6 +79,14 @@ class UrlContentFetchService:
 
 
 @dataclass(frozen=True)
+class UrlContentFetchTools:
+    url_content_fetch_service: Any
+
+    def fetch_url_content(self, url: str):
+        return self.url_content_fetch_service.fetch(url)
+
+
+@dataclass(frozen=True)
 class _HttpResponse:
     status_code: int
     text: str | None
