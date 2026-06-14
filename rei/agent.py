@@ -49,6 +49,11 @@ _GOOGLE_CALENDAR_TOOL_SPECS = [
     ("googleCalendarCreateEvent", "Google Calendar に予定を作成します。日時は ISO-8601 形式で指定します。", "google_calendar_create_event"),
 ]
 
+_REMINDER_TOOL_SPECS = [
+    ("reminderCreate", "リマインドを作成します。remindAt を指定するか、targetAt と minutesBefore を組み合わせて指定してください。日時は ISO-8601 形式です。", "reminder_create"),
+    ("reminderList", "未通知のリマインドを一覧します", "reminder_list"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -61,6 +66,7 @@ def build_langchain_tools(
     memory_tools: Any | None = None,
     task_tools: Any | None = None,
     google_calendar_tools: Any | None = None,
+    reminder_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -72,6 +78,8 @@ def build_langchain_tools(
         specs.append((task_tools, _TASK_TOOL_SPECS))
     if google_calendar_tools is not None:
         specs.append((google_calendar_tools, _GOOGLE_CALENDAR_TOOL_SPECS))
+    if reminder_tools is not None:
+        specs.append((reminder_tools, _REMINDER_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -97,6 +105,7 @@ def build_agent_executor(
     memory_tools: Any | None = None,
     task_tools: Any | None = None,
     google_calendar_tools: Any | None = None,
+    reminder_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -116,6 +125,7 @@ def build_agent_executor(
         memory_tools=memory_tools,
         task_tools=task_tools,
         google_calendar_tools=google_calendar_tools,
+        reminder_tools=reminder_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

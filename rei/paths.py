@@ -14,6 +14,9 @@ class ReiPaths:
     def vector_store_db_path(self) -> Path:
         return self._dot_rei() / "vectorstore.db"
 
+    def reminder_db_path(self) -> Path:
+        return self._dot_rei() / "reminder.db"
+
     def memory_consolidation_db_path(self) -> Path:
         return self._dot_rei() / "memory-consolidation.db"
 

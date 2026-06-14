@@ -22,6 +22,7 @@ from rei.memory_tools import MemoryTools
 from rei.paths import ReiPaths
 from rei.reminder_commands import register_reminder_commands
 from rei.reminder_service import ReminderService
+from rei.reminder_tools import ReminderTools
 from rei.sensitive_info_detector import SensitiveInfoDetector
 from rei.schedule_commands import register_schedule_commands
 from rei.settings import Settings, load_system_prompt
@@ -64,6 +65,9 @@ def create_agent(
     google_calendar_tools = GoogleCalendarTools(
         GoogleCalendarService(resolved_settings, _DisabledGoogleCalendarClient())
     )
+    reminder_service = ReminderService(SqliteConnectionFactory(resolved_paths.reminder_db_path()))
+    reminder_service.initialize_schema()
+    reminder_tools = ReminderTools(reminder_service)
     try:
         executor = executor_factory(
             resolved_settings,
@@ -71,6 +75,7 @@ def create_agent(
             memory_tools=memory_tools,
             task_tools=task_tools,
             google_calendar_tools=google_calendar_tools,
+            reminder_tools=reminder_tools,
         )
     except TypeError:
         try:
@@ -94,7 +99,14 @@ def create_agent(
                             google_calendar_tools=google_calendar_tools,
                         )
                     except TypeError:
-                        executor = executor_factory(resolved_settings, system_prompt_loader())
+                        try:
+                            executor = executor_factory(
+                                resolved_settings,
+                                system_prompt_loader(),
+                                reminder_tools=reminder_tools,
+                            )
+                        except TypeError:
+                            executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,
@@ -124,7 +136,7 @@ def create_command_registry(
         calendar_service = GoogleCalendarService(settings, _DisabledGoogleCalendarClient())
     if calendar_service is not None:
         register_schedule_commands(registry, calendar_service)
-    reminder_service = ReminderService(SqliteConnectionFactory(resolved_paths.memory_db_path()))
+    reminder_service = ReminderService(SqliteConnectionFactory(resolved_paths.reminder_db_path()))
     reminder_service.initialize_schema()
     register_reminder_commands(registry, reminder_service)
     if settings is not None and settings.memory_enabled:
