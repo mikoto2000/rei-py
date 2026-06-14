@@ -136,7 +136,7 @@
 - [x] feed 用 DB schema を追加する。
 - [x] RSS / Atom parser を選定して依存に追加する。
 - [x] `FeedFetcher` を移植する。
-- [ ] `FeedService` を移植する。
+- [x] `FeedService` を移植する。
 - [ ] `FeedUpdateService` を移植する。
 - [ ] `FeedSummaryService` を移植する。
 - [ ] `DefaultFeedArticlePageFetcher` 相当を実装する。
