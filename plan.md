@@ -133,7 +133,7 @@
 ## Phase 10: Feed / RSS / Atom
 
 - [x] `Feed`, `FeedItem`, `FeedFetchFailure` を移植する。
-- [ ] feed 用 DB schema を追加する。
+- [x] feed 用 DB schema を追加する。
 - [ ] RSS / Atom parser を選定して依存に追加する。
 - [ ] `FeedFetcher` を移植する。
 - [ ] `FeedService` を移植する。
