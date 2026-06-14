@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from rei.commands import CommandRegistry
+from rei.memory_conflict_resolver import ConflictType
 from rei.memory_models import Memory, MemoryScope, MemoryStatus, MemoryType
 
 
@@ -13,11 +14,13 @@ def register_memory_commands(
     memory_service: Any,
     memory_exporter: Any | None = None,
     memory_consolidator: Any | None = None,
+    sensitive_info_detector: Any | None = None,
+    conflict_resolver: Any | None = None,
 ) -> None:
     registry.register(
         "memory",
         "記憶管理コマンド",
-        _MemoryCommand(memory_service, memory_exporter, memory_consolidator).run,
+        _MemoryCommand(memory_service, memory_exporter, memory_consolidator, sensitive_info_detector, conflict_resolver).run,
     )
 
 
@@ -26,6 +29,8 @@ class _MemoryCommand:
     memory_service: Any
     memory_exporter: Any | None = None
     memory_consolidator: Any | None = None
+    sensitive_info_detector: Any | None = None
+    conflict_resolver: Any | None = None
 
     def run(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
         if not args:
@@ -42,6 +47,8 @@ class _MemoryCommand:
             return self._export(args[1:], stdout, stderr)
         if subcommand == "summarize":
             return self._summarize(args[1:], stdout, stderr)
+        if subcommand == "consolidate":
+            return self._consolidate(args[1:], stdout, stderr)
         print(f"[error] unknown memory command: {subcommand}", file=stderr)
         return 2
 
@@ -145,6 +152,41 @@ class _MemoryCommand:
                 )
             )
             print("要約を記憶として保存しました", file=stdout)
+            return 0
+        except RuntimeError as error:
+            print(f"[error] {error}", file=stdout)
+            return 0
+
+    def _consolidate(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        if self.memory_consolidator is None or self.sensitive_info_detector is None or self.conflict_resolver is None:
+            print("[error] memory consolidation is not configured", file=stderr)
+            return 1
+        approve = "--approve" in args or "--save" in args
+        try:
+            candidates = self.memory_consolidator.extract_candidates()
+            if not candidates:
+                print("保存対象の会話履歴がありません", file=stdout)
+                return 0
+            active = self.memory_service.list_active_with_expiry_check()
+            saved = 0
+            skipped = 0
+            if not approve:
+                print("候補は未保存です。保存するには --approve を指定してください", file=stdout)
+            for candidate in candidates:
+                if self.sensitive_info_detector.contains_sensitive_info(candidate.content):
+                    print(f"[warn] 機微情報を含むためスキップ: {candidate.content}", file=stdout)
+                    skipped += 1
+                    continue
+                conflict = self.conflict_resolver.check(candidate, active)
+                if conflict.type == ConflictType.DUPLICATE:
+                    skipped += 1
+                    continue
+                if not approve:
+                    print(f"[candidate] {candidate.type.value} | {candidate.content}", file=stdout)
+                    continue
+                self.memory_service.save(candidate)
+                saved += 1
+            print(f"統合結果 保存={saved} / スキップ={skipped} / 候補={len(candidates)}", file=stdout)
             return 0
         except RuntimeError as error:
             print(f"[error] {error}", file=stdout)

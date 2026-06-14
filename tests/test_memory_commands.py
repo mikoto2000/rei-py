@@ -4,6 +4,7 @@ import unittest
 from rei.commands import CommandRegistry
 from rei.memory_exporter import ExportResult
 from rei.memory_commands import register_memory_commands
+from rei.memory_conflict_resolver import ConflictResult, ConflictType
 from rei.memory_models import Memory, MemoryScope, MemoryStatus, MemoryType
 
 
@@ -45,6 +46,24 @@ class FakeConsolidator:
     def summarize(self, conversation):
         self.summarize_calls.append(conversation)
         return self.summary
+
+
+class FakeSensitiveInfoDetector:
+    def __init__(self, sensitive=False):
+        self.sensitive = sensitive
+
+    def contains_sensitive_info(self, content):
+        return self.sensitive
+
+
+class FakeConflictResolver:
+    def __init__(self, conflict_type=ConflictType.NONE):
+        self.conflict_type = conflict_type
+        self.calls = []
+
+    def check(self, candidate, active):
+        self.calls.append((candidate, active))
+        return ConflictResult(self.conflict_type, None, 0.2)
 
 
 class FakeMemoryExporter:
@@ -218,6 +237,75 @@ class MemoryCommandsTest(unittest.TestCase):
         self.assertEqual(1, len(service.saved_memories))
         self.assertEqual(MemoryType.EPISODE_SUMMARY, service.saved_memories[0].type)
         self.assertEqual("要約を記憶として保存しました\n", stdout.getvalue().splitlines(keepends=True)[-1])
+
+    def test_memory_consolidate_does_not_save_without_approve(self):
+        service = FakeMemoryService([])
+        registry = CommandRegistry()
+        register_memory_commands(
+            registry,
+            service,
+            memory_consolidator=FakeConsolidator([_memory("1", "candidate")]),
+            sensitive_info_detector=FakeSensitiveInfoDetector(False),
+            conflict_resolver=FakeConflictResolver(),
+        )
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory consolidate", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual([], service.saved_memories)
+        self.assertIn("候補は未保存です。保存するには --approve を指定してください", stdout.getvalue())
+        self.assertIn("[candidate] KNOWLEDGE | candidate", stdout.getvalue())
+
+    def test_memory_consolidate_saves_when_approved(self):
+        service = FakeMemoryService([])
+        registry = CommandRegistry()
+        register_memory_commands(
+            registry,
+            service,
+            memory_consolidator=FakeConsolidator([_memory("1", "candidate")]),
+            sensitive_info_detector=FakeSensitiveInfoDetector(False),
+            conflict_resolver=FakeConflictResolver(),
+        )
+
+        exit_code = registry.dispatch("/memory consolidate --approve", stdout=io.StringIO(), stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(["candidate"], [memory.content for memory in service.saved_memories])
+
+    def test_memory_consolidate_skips_sensitive_candidate(self):
+        service = FakeMemoryService([])
+        registry = CommandRegistry()
+        register_memory_commands(
+            registry,
+            service,
+            memory_consolidator=FakeConsolidator([_memory("1", "password=secret")]),
+            sensitive_info_detector=FakeSensitiveInfoDetector(True),
+            conflict_resolver=FakeConflictResolver(),
+        )
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory consolidate --approve", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual([], service.saved_memories)
+        self.assertIn("[warn] 機微情報を含むためスキップ: password=secret", stdout.getvalue())
+
+    def test_memory_consolidate_skips_duplicate_candidate(self):
+        service = FakeMemoryService([])
+        registry = CommandRegistry()
+        register_memory_commands(
+            registry,
+            service,
+            memory_consolidator=FakeConsolidator([_memory("1", "candidate")]),
+            sensitive_info_detector=FakeSensitiveInfoDetector(False),
+            conflict_resolver=FakeConflictResolver(ConflictType.DUPLICATE),
+        )
+
+        exit_code = registry.dispatch("/memory consolidate --approve", stdout=io.StringIO(), stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual([], service.saved_memories)
 
 
 def _memory(memory_id, content, status=MemoryStatus.ACTIVE):
