@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -31,3 +32,44 @@ class OverlappingTokenTextSplitter:
             if start + self.chunk_size >= len(tokens):
                 break
         return chunks
+
+
+@dataclass(frozen=True)
+class SqliteVectorStore:
+    connection_factory: Any
+
+    def initialize_schema(self) -> None:
+        with self.connection_factory.connect() as connection:
+            connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS vector_documents (
+                    doc_id TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    chunk_count INTEGER NOT NULL,
+                    ingested_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS vector_document_chunks (
+                    chunk_id TEXT PRIMARY KEY,
+                    doc_id TEXT NOT NULL,
+                    chunk_index INTEGER NOT NULL,
+                    chunk_text TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL,
+                    embedding_json TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    ingested_at TEXT NOT NULL,
+                    FOREIGN KEY(doc_id) REFERENCES vector_documents(doc_id) ON DELETE CASCADE
+                )
+                """
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_vector_document_chunks_source ON vector_document_chunks(source)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_vector_document_chunks_doc_id ON vector_document_chunks(doc_id)"
+            )
+            connection.commit()

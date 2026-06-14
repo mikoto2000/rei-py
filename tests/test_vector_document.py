@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-from rei.vector_document import OverlappingTokenTextSplitter
+from rei.vector_document import OverlappingTokenTextSplitter, SqliteVectorStore
+from tests.database_fixtures import temporary_sqlite_database
 
 
 class OverlappingTokenTextSplitterTest(unittest.TestCase):
@@ -30,6 +31,44 @@ class OverlappingTokenTextSplitterTest(unittest.TestCase):
     def test_overlap_greater_than_or_equal_to_chunk_size_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "chunkOverlap"):
             OverlappingTokenTextSplitter(10, 10)
+
+
+class SqliteVectorStoreSchemaTest(unittest.TestCase):
+    def test_initialize_schema_creates_document_and_chunk_tables(self):
+        with temporary_sqlite_database() as database:
+            store = SqliteVectorStore(database.factory)
+            store.initialize_schema()
+
+            with database.factory.connect() as connection:
+                document_columns = {
+                    row[1]
+                    for row in connection.execute("PRAGMA table_info(vector_documents)").fetchall()
+                }
+                chunk_columns = {
+                    row[1]
+                    for row in connection.execute("PRAGMA table_info(vector_document_chunks)").fetchall()
+                }
+                indexes = {
+                    row[1]
+                    for row in connection.execute("PRAGMA index_list(vector_document_chunks)").fetchall()
+                }
+
+        self.assertEqual({"doc_id", "source", "chunk_count", "ingested_at"}, document_columns)
+        self.assertEqual(
+            {
+                "chunk_id",
+                "doc_id",
+                "chunk_index",
+                "chunk_text",
+                "metadata_json",
+                "embedding_json",
+                "source",
+                "ingested_at",
+            },
+            chunk_columns,
+        )
+        self.assertIn("idx_vector_document_chunks_source", indexes)
+        self.assertIn("idx_vector_document_chunks_doc_id", indexes)
 
 
 if __name__ == "__main__":
