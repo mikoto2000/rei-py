@@ -51,20 +51,27 @@ class _ScheduleCommand:
             parsed = parser.parse_args(args)
         except SystemExit as error:
             return int(error.code)
-        if parsed.target_date is not None:
-            events = self.google_calendar_service.list_events_for_date(parsed.target_date)
-        else:
-            if parsed.from_value is not None:
-                start = self.google_calendar_service.parse_datetime(parsed.from_value)
+        try:
+            if parsed.target_date is not None:
+                events = self.google_calendar_service.list_events_for_date(parsed.target_date)
             else:
-                start = date.today().isoformat()
-                start = self.google_calendar_service.parse_datetime(start + "T00:00:00")
-            end = (
-                self.google_calendar_service.parse_datetime(parsed.to_value)
-                if parsed.to_value is not None
-                else start + _one_day()
+                if parsed.from_value is not None:
+                    start = self.google_calendar_service.parse_datetime(parsed.from_value)
+                else:
+                    start = date.today().isoformat()
+                    start = self.google_calendar_service.parse_datetime(start + "T00:00:00")
+                end = (
+                    self.google_calendar_service.parse_datetime(parsed.to_value)
+                    if parsed.to_value is not None
+                    else start + _one_day()
+                )
+                events = self.google_calendar_service.list_events(start, end)
+        except RuntimeError as error:
+            print(
+                f"[error] {_user_facing_message(error, 'Google Calendar の予定一覧取得に失敗しました')}",
+                file=stdout,
             )
-            events = self.google_calendar_service.list_events(start, end)
+            return 0
         if not events:
             print("予定はありません", file=stdout)
             return 0

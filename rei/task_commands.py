@@ -67,7 +67,11 @@ class _TaskCommand:
             parsed = parser.parse_args(args)
         except SystemExit as error:
             return int(error.code)
-        tasks = self.task_service.list_open(TaskQuery(parsed.priority, parsed.tag, parsed.due_before))
+        try:
+            tasks = self.task_service.list_open(TaskQuery(parsed.priority, parsed.tag, parsed.due_before))
+        except RuntimeError as error:
+            print(f"[error] {_user_facing_message(error, 'Google Tasks の一覧取得に失敗しました')}", file=stdout)
+            return 0
         if not tasks:
             print("未完了タスクはありません", file=stdout)
             return 0
@@ -84,8 +88,11 @@ class _TaskCommand:
             parsed = parser.parse_args(args)
         except SystemExit as error:
             return int(error.code)
-        completed = self.task_service.complete(parsed.id)
-        print(f"完了: {completed.id} | {completed.title}", file=stdout)
+        try:
+            completed = self.task_service.complete(parsed.id)
+            print(f"完了: {completed.id} | {completed.title}", file=stdout)
+        except RuntimeError as error:
+            print(f"[error] {_user_facing_message(error, 'Google Tasks の完了更新に失敗しました')}", file=stdout)
         return 0
 
     def _delete(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
@@ -95,8 +102,11 @@ class _TaskCommand:
             parsed = parser.parse_args(args)
         except SystemExit as error:
             return int(error.code)
-        self.task_service.delete(parsed.id)
-        print(f"削除: {parsed.id}", file=stdout)
+        try:
+            self.task_service.delete(parsed.id)
+            print(f"削除: {parsed.id}", file=stdout)
+        except RuntimeError as error:
+            print(f"[error] {_user_facing_message(error, 'Google Tasks の削除に失敗しました')}", file=stdout)
         return 0
 
 

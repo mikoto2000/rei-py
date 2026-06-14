@@ -79,6 +79,20 @@ class TaskCommandsTest(unittest.TestCase):
             stdout.getvalue(),
         )
 
+    def test_task_list_prints_user_facing_error(self):
+        class FailingTaskService(FakeTaskService):
+            def list_open(self, query=None):
+                raise RuntimeError("Google Tasks の一覧取得に失敗しました")
+
+        registry = CommandRegistry()
+        register_task_commands(registry, FailingTaskService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/task list", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("[error] Google Tasks の一覧取得に失敗しました\n", stdout.getvalue())
+
     def test_task_list_prints_tasks_and_builds_query(self):
         service = FakeTaskService()
         registry = CommandRegistry()
@@ -124,6 +138,20 @@ class TaskCommandsTest(unittest.TestCase):
         self.assertEqual([("complete", 10)], service.calls)
         self.assertEqual("完了: 10 | メール返信\n", stdout.getvalue())
 
+    def test_task_done_prints_user_facing_error(self):
+        class FailingTaskService(FakeTaskService):
+            def complete(self, task_id):
+                raise RuntimeError("Google Task was not found: 10")
+
+        registry = CommandRegistry()
+        register_task_commands(registry, FailingTaskService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/task done 10", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("[error] Google Tasks の完了更新に失敗しました: Google Task was not found: 10\n", stdout.getvalue())
+
     def test_task_delete_delegates_to_service(self):
         service = FakeTaskService()
         registry = CommandRegistry()
@@ -135,6 +163,20 @@ class TaskCommandsTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual([("delete", 20)], service.calls)
         self.assertEqual("削除: 20\n", stdout.getvalue())
+
+    def test_task_delete_prints_user_facing_error(self):
+        class FailingTaskService(FakeTaskService):
+            def delete(self, task_id):
+                raise RuntimeError("Google Task was not found: 20")
+
+        registry = CommandRegistry()
+        register_task_commands(registry, FailingTaskService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/task delete 20", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("[error] Google Tasks の削除に失敗しました: Google Task was not found: 20\n", stdout.getvalue())
 
 
 def _task(task_id, title, due_date=None, priority=3, tags=None, status=TaskStatus.OPEN):

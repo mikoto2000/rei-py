@@ -119,6 +119,27 @@ class ScheduleCommandsTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual("予定はありません\n", stdout.getvalue())
 
+    def test_schedule_list_prints_user_facing_error(self):
+        class FailingGoogleCalendarService(FakeGoogleCalendarService):
+            def list_events(self, start, end):
+                raise RuntimeError("Google Calendar integration is disabled")
+
+        registry = CommandRegistry()
+        register_schedule_commands(registry, FailingGoogleCalendarService())
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch(
+            "/schedule list --from 2026-03-23T09:00:00+09:00 --to 2026-03-23T10:00:00+09:00",
+            stdout=stdout,
+            stderr=io.StringIO(),
+        )
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(
+            "[error] Google Calendar の予定一覧取得に失敗しました: Google Calendar integration is disabled\n",
+            stdout.getvalue(),
+        )
+
     def test_schedule_add_delegates_to_service(self):
         service = FakeGoogleCalendarService()
         registry = CommandRegistry()
