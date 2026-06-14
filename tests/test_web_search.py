@@ -10,6 +10,7 @@ from rei.web_search import (
     WebPageExtractor,
     WebSearchAggregator,
     WebSearchContext,
+    WebSearchOrchestrator,
     WebSearchPage,
     WebSearchProperties,
     WebSearchQueryPlanner,
@@ -330,6 +331,97 @@ class WebSearchQueryPlannerTest(unittest.TestCase):
 
     def test_plan_returns_empty_for_blank_query(self):
         self.assertEqual([], WebSearchQueryPlanner().plan("   "))
+
+
+class FakeWebSearchService:
+    def __init__(self, results_by_query):
+        self.results_by_query = results_by_query
+        self.calls = []
+
+    def search(self, query, limit):
+        self.calls.append((query, limit))
+        return list(self.results_by_query.get(query, []))
+
+
+class FakeWebPageFetcher:
+    def __init__(self, pages_by_url, failures=None):
+        self.pages_by_url = pages_by_url
+        self.failures = set(failures or [])
+        self.calls = []
+
+    def fetch(self, result):
+        self.calls.append(result)
+        if result.url in self.failures:
+            raise RuntimeError("fetch failed")
+        return self.pages_by_url[result.url]
+
+
+class FakeWebSearchAggregator:
+    def __init__(self):
+        self.calls = []
+
+    def aggregate(self, pages, limit):
+        self.calls.append((list(pages), limit))
+        return WebSearchContext.primary_only(list(pages))
+
+
+class FakeWebSearchQueryPlanner:
+    def __init__(self, planned):
+        self.planned = planned
+
+    def plan(self, query):
+        return list(self.planned)
+
+
+class WebSearchOrchestratorTest(unittest.TestCase):
+    def test_search_fetches_page_content_for_raw_results(self):
+        raw = WebSearchResult("Title", "https://example.com", "Snippet", "2026-04-01")
+        page = WebSearchPage("Title", "https://example.com", "Snippet", "2026-04-01", "Fetched content")
+        service = FakeWebSearchService({"spring ai": [raw]})
+        aggregator = FakeWebSearchAggregator()
+        orchestrator = WebSearchOrchestrator(
+            service,
+            FakeWebPageFetcher({"https://example.com": page}),
+            FakeWebSearchQueryPlanner(["spring ai"]),
+            aggregator,
+        )
+
+        context = orchestrator.search("spring ai", 3)
+
+        self.assertEqual([("spring ai", 3)], service.calls)
+        self.assertEqual("Fetched content", context.primary_results[0].content)
+        self.assertEqual([([page], 3)], aggregator.calls)
+
+    def test_search_expands_queries_and_removes_duplicate_urls(self):
+        duplicated = WebSearchResult("Title", "https://example.com", "Snippet", "2026-04-01")
+        unique = WebSearchResult("Another", "https://example.com/2", "Snippet 2", "2026-04-02")
+        duplicated_page = WebSearchPage("Title", "https://example.com", "Snippet", "2026-04-01", "Fetched content")
+        unique_page = WebSearchPage("Another", "https://example.com/2", "Snippet 2", "2026-04-02", "Fetched content 2")
+        service = FakeWebSearchService({"spring ai": [duplicated], "spring ai latest": [duplicated, unique]})
+        orchestrator = WebSearchOrchestrator(
+            service,
+            FakeWebPageFetcher({"https://example.com": duplicated_page, "https://example.com/2": unique_page}),
+            FakeWebSearchQueryPlanner(["spring ai", "spring ai latest"]),
+            FakeWebSearchAggregator(),
+        )
+
+        context = orchestrator.search("spring ai", 3)
+
+        self.assertEqual([("spring ai", 3), ("spring ai latest", 3)], service.calls)
+        self.assertEqual(["https://example.com", "https://example.com/2"], [page.url for page in context.primary_results])
+
+    def test_search_uses_fallback_page_when_fetch_fails(self):
+        raw = WebSearchResult("Title", "https://example.com", "Snippet", "2026-04-01")
+        orchestrator = WebSearchOrchestrator(
+            FakeWebSearchService({"spring ai": [raw]}),
+            FakeWebPageFetcher({}, failures=["https://example.com"]),
+            FakeWebSearchQueryPlanner(["spring ai"]),
+            FakeWebSearchAggregator(),
+        )
+
+        context = orchestrator.search("spring ai", None)
+
+        self.assertEqual(WebSearchPage("Title", "https://example.com", "Snippet", "2026-04-01", "Snippet"), context.primary_results[0])
 
 
 if __name__ == "__main__":

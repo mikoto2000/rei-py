@@ -173,7 +173,7 @@
 - [x] `WebPageExtractor` を移植する。
 - [x] `WebSearchAggregator` を移植する。
 - [x] `WebSearchQueryPlanner` を移植する。
-- [ ] `WebSearchOrchestrator` を移植する。
+- [x] `WebSearchOrchestrator` を移植する。
 - [ ] `/search` コマンドを実装する。
 - [ ] AI tool: `webSearch` を実装する。
 - [ ] Web search disabled / missing API key のエラーを Java 版に合わせる。

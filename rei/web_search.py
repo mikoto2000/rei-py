@@ -199,6 +199,35 @@ class WebSearchQueryPlanner:
         return queries
 
 
+class WebSearchOrchestrator:
+    def __init__(
+        self,
+        web_search_service,
+        web_page_fetcher: WebPageFetcher,
+        web_search_query_planner: WebSearchQueryPlanner,
+        web_search_aggregator: WebSearchAggregator,
+    ):
+        self.web_search_service = web_search_service
+        self.web_page_fetcher = web_page_fetcher
+        self.web_search_query_planner = web_search_query_planner
+        self.web_search_aggregator = web_search_aggregator
+
+    def search(self, query: str, limit: int | None) -> WebSearchContext:
+        results_by_url: dict[str, WebSearchResult] = {}
+        for planned_query in self.web_search_query_planner.plan(query):
+            for result in self.web_search_service.search(planned_query, limit):
+                if result.url not in results_by_url:
+                    results_by_url[result.url] = result
+        pages = [self._fetch_page(result) for result in results_by_url.values()]
+        return self.web_search_aggregator.aggregate(pages, len(pages) if limit is None else limit)
+
+    def _fetch_page(self, result: WebSearchResult) -> WebSearchPage:
+        try:
+            return self.web_page_fetcher.fetch(result)
+        except RuntimeError:
+            return WebSearchPage(result.title, result.url, result.snippet, result.published_at, result.snippet)
+
+
 @dataclass
 class _DuckDuckGoParsedResult:
     title: str = ""
