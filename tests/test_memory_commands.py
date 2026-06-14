@@ -10,6 +10,7 @@ class FakeMemoryService:
     def __init__(self, memories):
         self.memories = memories
         self.search_calls = []
+        self.updated_statuses = []
 
     def list_active_with_expiry_check(self):
         return self.memories
@@ -17,6 +18,13 @@ class FakeMemoryService:
     def search(self, query, limit):
         self.search_calls.append((query, limit))
         return self.memories
+
+    def find_by_id(self, memory_id):
+        return next((memory for memory in self.memories if memory.id == memory_id), None)
+
+    def update_status(self, memory_id, status):
+        self.updated_statuses.append((memory_id, status))
+        return True
 
 
 class MemoryCommandsTest(unittest.TestCase):
@@ -85,14 +93,56 @@ class MemoryCommandsTest(unittest.TestCase):
         self.assertEqual([("java", 3)], service.search_calls)
         self.assertEqual("1 | KNOWLEDGE | java tips\n", stdout.getvalue())
 
+    def test_memory_forget_validates_blank_id(self):
+        registry = CommandRegistry()
+        register_memory_commands(registry, FakeMemoryService([]))
+        stdout = io.StringIO()
 
-def _memory(memory_id, content):
+        exit_code = registry.dispatch('/memory forget ""', stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("有効な記憶 ID を入力してください\n", stdout.getvalue())
+
+    def test_memory_forget_shows_not_found_message(self):
+        registry = CommandRegistry()
+        register_memory_commands(registry, FakeMemoryService([]))
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory forget missing", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("指定された ID の記憶が見つかりません\n", stdout.getvalue())
+
+    def test_memory_forget_shows_already_deleted_message(self):
+        registry = CommandRegistry()
+        register_memory_commands(registry, FakeMemoryService([_memory("deleted", "x", status=MemoryStatus.DELETED)]))
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory forget deleted", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("指定された記憶はすでに削除済みです\n", stdout.getvalue())
+
+    def test_memory_forget_updates_status(self):
+        service = FakeMemoryService([_memory("1", "x")])
+        registry = CommandRegistry()
+        register_memory_commands(registry, service)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory forget 1", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual([("1", MemoryStatus.DELETED)], service.updated_statuses)
+        self.assertEqual("記憶 1 を削除しました\n", stdout.getvalue())
+
+
+def _memory(memory_id, content, status=MemoryStatus.ACTIVE):
     return Memory(
         id=memory_id,
         content=content,
         type=MemoryType.KNOWLEDGE,
         scope=MemoryScope.SHORT_TERM,
-        status=MemoryStatus.ACTIVE,
+        status=status,
         confidence=0.8,
         expires_at=None,
         created_at=None,

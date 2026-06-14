@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, TextIO
 
 from rei.commands import CommandRegistry
+from rei.memory_models import MemoryStatus
 
 
 def register_memory_commands(registry: CommandRegistry, memory_service: Any) -> None:
@@ -23,6 +24,8 @@ class _MemoryCommand:
             return self._list(stdout)
         if subcommand == "search":
             return self._search(args[1:], stdout)
+        if subcommand == "forget":
+            return self._forget(args[1:], stdout)
         print(f"[error] unknown memory command: {subcommand}", file=stderr)
         return 2
 
@@ -59,6 +62,22 @@ class _MemoryCommand:
             return 0
         for memory in memories:
             print(f"{memory.id} | {memory.type.value} | {memory.content}", file=stdout)
+        return 0
+
+    def _forget(self, args: list[str], stdout: TextIO) -> int:
+        memory_id = args[0] if args else ""
+        if not memory_id.strip():
+            print("有効な記憶 ID を入力してください", file=stdout)
+            return 0
+        existing = self.memory_service.find_by_id(memory_id)
+        if existing is None:
+            print("指定された ID の記憶が見つかりません", file=stdout)
+            return 0
+        if existing.status == MemoryStatus.DELETED:
+            print("指定された記憶はすでに削除済みです", file=stdout)
+            return 0
+        self.memory_service.update_status(memory_id, MemoryStatus.DELETED)
+        print(f"記憶 {memory_id} を削除しました", file=stdout)
         return 0
 
 
