@@ -154,7 +154,7 @@
 ## Phase 11: Daily Briefing
 
 - [x] `BriefingContext` / `DailyBriefing` / `BriefingNarration` を移植する。
-- [ ] `BriefingService` を移植する。
+- [x] `BriefingService` を移植する。
 - [x] `TemplateBriefingNarrator` を移植する。
 - [x] `AiBriefingNarrator` を移植する。
 - [ ] `/briefing today` を実装する。
