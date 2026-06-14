@@ -90,7 +90,7 @@
 - [x] `readPdfFile` を実装する。
 - [x] `readBinaryFile` を実装する。
 - [x] `writeBinaryFile` を実装する。
-- [ ] `copyFile` / `moveFile` の overwrite semantics を Java 版に完全一致させる。
+- [x] `copyFile` / `moveFile` の overwrite semantics を Java 版に完全一致させる。
 - [ ] `executeExternalProgram` の stdout / stderr / exit code 表示を Java 版に寄せる。
 - [ ] `git ls-files` fallback の仕様を明文化してテストを追加する。
 - [ ] LangChain tool schema の引数名を Java 版 `@Tool` と揃える。

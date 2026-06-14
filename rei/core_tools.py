@@ -117,7 +117,6 @@ class CoreTools:
         destination = self._resolve(dest_path)
         if destination.exists() and not overwrite:
             raise FileExistsError(f"{dest_path} は既に存在します。上書き：{overwrite}")
-        destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
 
     def move_file(self, source_path: str, dest_path: str, overwrite: bool) -> None:
@@ -125,7 +124,6 @@ class CoreTools:
         destination = self._resolve(dest_path)
         if destination.exists() and not overwrite:
             raise FileExistsError(f"{dest_path} は既に存在します。上書き：{overwrite}")
-        destination.parent.mkdir(parents=True, exist_ok=True)
         if destination.exists():
             destination.unlink()
         shutil.move(str(source), str(destination))

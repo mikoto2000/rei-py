@@ -78,6 +78,34 @@ class CoreToolsTest(unittest.TestCase):
             self.assertFalse((Path(tmpdir) / "a.txt").exists())
             self.assertEqual("hello\nworld", (Path(tmpdir) / "c.txt").read_text(encoding="utf-8"))
 
+    def test_copy_and_move_do_not_create_missing_parent_directory(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "source.txt").write_text("source", encoding="utf-8")
+            tools = CoreTools(working_directory=root)
+
+            with self.assertRaises(FileNotFoundError):
+                tools.copy_file("source.txt", "missing/copy.txt", overwrite=False)
+            with self.assertRaises(FileNotFoundError):
+                tools.move_file("source.txt", "missing/move.txt", overwrite=False)
+
+    def test_copy_and_move_overwrite_existing_destination(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "source.txt").write_text("source", encoding="utf-8")
+            (root / "dest.txt").write_text("dest", encoding="utf-8")
+            tools = CoreTools(working_directory=root)
+
+            tools.copy_file("source.txt", "dest.txt", overwrite=True)
+
+            self.assertEqual("source", (root / "dest.txt").read_text(encoding="utf-8"))
+
+            (root / "moved.txt").write_text("old", encoding="utf-8")
+            tools.move_file("source.txt", "moved.txt", overwrite=True)
+
+            self.assertFalse((root / "source.txt").exists())
+            self.assertEqual("source", (root / "moved.txt").read_text(encoding="utf-8"))
+
     def test_execute_external_program_rejects_shell_like_command(self):
         tools = CoreTools()
 
