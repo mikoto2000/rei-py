@@ -233,6 +233,24 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertIn("日次ブリーフィング", stdout.getvalue())
 
+    def test_create_command_registry_registers_search_command(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            registry = create_command_registry(
+                FakeAgent(),
+                ModelHolder("model-a"),
+                paths=ReiPaths(Path(tmpdir)),
+            )
+            stderr = io.StringIO()
+
+            exit_code = registry.dispatch("/search spring ai", stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual(1, exit_code)
+        self.assertIn("Web search is disabled", stderr.getvalue())
+
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:
             def invoke(self, payload):

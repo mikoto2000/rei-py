@@ -41,11 +41,21 @@ from rei.sensitive_info_detector import SensitiveInfoDetector
 from rei.schedule_commands import register_schedule_commands
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
+from rei.search_commands import register_search_commands
 from rei.task_commands import register_task_commands
 from rei.task_service import TaskService
 from rei.task_tools import TaskTools
 from rei.url_fetch import UrlContentFetchService, UrlContentFetchTools, UrlValidator
-from rei.web_search import WebSearchProperties, WebSearchService, WebSearchTools
+from rei.web_search import (
+    WebPageFetcher,
+    WebPageExtractor,
+    WebSearchAggregator,
+    WebSearchOrchestrator,
+    WebSearchProperties,
+    WebSearchQueryPlanner,
+    WebSearchService,
+    WebSearchTools,
+)
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -242,6 +252,17 @@ def create_command_registry(
             feed_properties=FeedProperties(),
             reminder_service=reminder_service,
             memory_service=briefing_memory_service,
+        ),
+    )
+    web_search_properties = WebSearchProperties()
+    web_search_service = WebSearchService(web_search_properties)
+    register_search_commands(
+        registry,
+        WebSearchOrchestrator(
+            web_search_service,
+            WebPageFetcher(web_search_properties, WebPageExtractor()),
+            WebSearchQueryPlanner(),
+            WebSearchAggregator(),
         ),
     )
     if settings is not None and settings.memory_enabled:
