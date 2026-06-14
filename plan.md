@@ -171,8 +171,8 @@
 - [x] Brave Search provider を移植する。
 - [x] `WebPageFetcher` を移植する。
 - [x] `WebPageExtractor` を移植する。
-- [ ] `WebSearchAggregator` を移植する。
-- [ ] `WebSearchQueryPlanner` を移植する。
+- [x] `WebSearchAggregator` を移植する。
+- [x] `WebSearchQueryPlanner` を移植する。
 - [ ] `WebSearchOrchestrator` を移植する。
 - [ ] `/search` コマンドを実装する。
 - [ ] AI tool: `webSearch` を実装する。

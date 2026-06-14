@@ -8,8 +8,11 @@ from rei.web_search import (
     ProviderProperties,
     WebPageFetcher,
     WebPageExtractor,
+    WebSearchAggregator,
+    WebSearchContext,
     WebSearchPage,
     WebSearchProperties,
+    WebSearchQueryPlanner,
     WebSearchResult,
 )
 
@@ -275,6 +278,58 @@ class WebPageFetcherTest(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "Web page fetch failed with status 404: https://example.com/page"):
             fetcher.fetch(WebSearchResult("Fallback", "https://example.com/page", "snippet", None))
+
+
+class WebSearchAggregatorTest(unittest.TestCase):
+    def test_aggregate_promotes_official_and_detailed_pages_to_primary(self):
+        aggregator = WebSearchAggregator()
+        official = WebSearchPage(
+            "Spring AI Docs",
+            "https://docs.spring.io/spring-ai/reference/index.html",
+            "Docs snippet",
+            "2026-04-01",
+            "Detailed official documentation content about Spring AI tool calling and vector stores.",
+        )
+        blog = WebSearchPage("Blog Post", "https://example.com/blog/spring-ai", "Blog snippet", None, "Short note")
+
+        context = aggregator.aggregate([blog, official], 5)
+
+        self.assertEqual(["https://docs.spring.io/spring-ai/reference/index.html"], [page.url for page in context.primary_results])
+        self.assertEqual(["https://example.com/blog/spring-ai"], [page.url for page in context.secondary_results])
+
+    def test_aggregate_keeps_top_ranked_pages_within_limit(self):
+        pages = [
+            WebSearchPage("Official", "https://docs.example.com/a", "s", "2026-04-01", "Detailed content one."),
+            WebSearchPage("Developer", "https://developer.example.com/b", "s", "2026-04-02", "Detailed content two."),
+            WebSearchPage("Blog", "https://example.com/c", "s", None, "Small"),
+        ]
+
+        context = WebSearchAggregator().aggregate(pages, 2)
+
+        self.assertEqual(2, len(context.all_results()))
+        self.assertNotIn("https://example.com/c", [page.url for page in context.all_results()])
+
+    def test_web_search_context_primary_only(self):
+        page = WebSearchPage("Docs", "https://docs.example.com", "s", None, "content")
+
+        context = WebSearchContext.primary_only([page])
+
+        self.assertEqual([page], context.primary_results)
+        self.assertEqual([], context.secondary_results)
+        self.assertEqual([page], context.all_results())
+
+
+class WebSearchQueryPlannerTest(unittest.TestCase):
+    def test_plan_returns_expanded_queries_without_duplicates(self):
+        queries = WebSearchQueryPlanner().plan("Spring AI 使い方")
+
+        self.assertEqual("Spring AI 使い方", queries[0])
+        self.assertIn("Spring AI 使い方 official", queries)
+        self.assertIn("Spring AI 使い方 latest", queries)
+        self.assertEqual(len(queries), len(set(queries)))
+
+    def test_plan_returns_empty_for_blank_query(self):
+        self.assertEqual([], WebSearchQueryPlanner().plan("   "))
 
 
 if __name__ == "__main__":

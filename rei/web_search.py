@@ -26,6 +26,19 @@ class WebSearchPage:
 
 
 @dataclass(frozen=True)
+class WebSearchContext:
+    primary_results: list[WebSearchPage]
+    secondary_results: list[WebSearchPage]
+
+    @staticmethod
+    def primary_only(primary_results: list[WebSearchPage]) -> "WebSearchContext":
+        return WebSearchContext(primary_results, [])
+
+    def all_results(self) -> list[WebSearchPage]:
+        return [*self.primary_results, *self.secondary_results]
+
+
+@dataclass(frozen=True)
 class ProviderProperties:
     name: str
     base_url: str
@@ -166,6 +179,26 @@ class WebPageFetcher:
         return self.extractor.extract(result, response.text)
 
 
+class WebSearchAggregator:
+    def aggregate(self, pages: list[WebSearchPage], limit: int) -> WebSearchContext:
+        ranked = sorted(pages, key=lambda page: (-_score_page(page), page.url))[: max(1, limit)]
+        primary = [page for page in ranked if _is_primary_page(page)]
+        secondary = [page for page in ranked if not _is_primary_page(page)]
+        return WebSearchContext(primary, secondary)
+
+
+class WebSearchQueryPlanner:
+    def plan(self, query: str | None) -> list[str]:
+        trimmed = "" if query is None else query.strip()
+        if not trimmed:
+            return []
+        queries = []
+        for value in [trimmed, f"{trimmed} official", f"{trimmed} latest"]:
+            if value not in queries:
+                queries.append(value)
+        return queries
+
+
 @dataclass
 class _DuckDuckGoParsedResult:
     title: str = ""
@@ -296,6 +329,43 @@ def _first_non_blank(*values: str | None) -> str | None:
         if value is not None and value.strip():
             return value
     return None
+
+
+def _is_primary_page(page: WebSearchPage) -> bool:
+    return _is_official_host(page.url) or (_has_published_at(page) and _content_length(page) >= 80)
+
+
+def _score_page(page: WebSearchPage) -> float:
+    score = 0.0
+    if _is_official_host(page.url):
+        score += 3.0
+    if _has_published_at(page):
+        score += 1.0
+    score += min(_content_length(page), 500) / 500.0
+    return score
+
+
+def _has_published_at(page: WebSearchPage) -> bool:
+    return page.published_at is not None and bool(page.published_at.strip())
+
+
+def _content_length(page: WebSearchPage) -> int:
+    return len((page.content or "").strip())
+
+
+def _is_official_host(url: str) -> bool:
+    host = urlparse(url).hostname
+    if host is None:
+        return False
+    lower = host.lower()
+    return (
+        lower.startswith("docs.")
+        or lower.startswith("developer.")
+        or lower.startswith("developers.")
+        or lower.startswith("api.")
+        or ".gov" in lower
+        or ".edu" in lower
+    )
 
 
 @dataclass(frozen=True)
