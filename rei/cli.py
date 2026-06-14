@@ -12,6 +12,7 @@ from rei.config_command import ExternalConfigFileService, register_config_comman
 from rei.conversation_history import ConversationHistoryRepository
 from rei.database import SqliteConnectionFactory
 from rei.google_calendar import GoogleCalendarService
+from rei.google_calendar_tools import GoogleCalendarTools
 from rei.memory_commands import register_memory_commands
 from rei.memory_conflict_resolver import MemoryConflictResolver
 from rei.memory_consolidator import MemoryConsolidatorService
@@ -58,16 +59,40 @@ def create_agent(
         memory_service.initialize_schema()
         memory_tools = MemoryTools(memory_service)
     task_tools = TaskTools(TaskService())
+    google_calendar_tools = GoogleCalendarTools(
+        GoogleCalendarService(resolved_settings, _DisabledGoogleCalendarClient())
+    )
     try:
-        executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools, task_tools=task_tools)
+        executor = executor_factory(
+            resolved_settings,
+            system_prompt_loader(),
+            memory_tools=memory_tools,
+            task_tools=task_tools,
+            google_calendar_tools=google_calendar_tools,
+        )
     except TypeError:
         try:
-            executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools)
+            executor = executor_factory(
+                resolved_settings,
+                system_prompt_loader(),
+                memory_tools=memory_tools,
+                task_tools=task_tools,
+            )
         except TypeError:
             try:
-                executor = executor_factory(resolved_settings, system_prompt_loader(), task_tools=task_tools)
+                executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools)
             except TypeError:
-                executor = executor_factory(resolved_settings, system_prompt_loader())
+                try:
+                    executor = executor_factory(resolved_settings, system_prompt_loader(), task_tools=task_tools)
+                except TypeError:
+                    try:
+                        executor = executor_factory(
+                            resolved_settings,
+                            system_prompt_loader(),
+                            google_calendar_tools=google_calendar_tools,
+                        )
+                    except TypeError:
+                        executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,
