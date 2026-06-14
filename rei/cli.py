@@ -11,7 +11,13 @@ from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
 from rei.conversation_history import ConversationHistoryRepository
 from rei.database import SqliteConnectionFactory
+from rei.memory_commands import register_memory_commands
+from rei.memory_conflict_resolver import MemoryConflictResolver
+from rei.memory_consolidator import MemoryConsolidatorService
+from rei.memory_exporter import MemoryExporter
+from rei.memory_service import MemoryService
 from rei.paths import ReiPaths
+from rei.sensitive_info_detector import SensitiveInfoDetector
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
 
@@ -63,6 +69,24 @@ def create_command_registry(
         models_service = OpenAiCompatibleModelsService(lambda: OpenAiModelsClient(settings))
     register_chat_commands(registry, agent, model_holder, models_service=models_service)
     register_config_commands(registry, ExternalConfigFileService(resolved_paths))
+    if settings is not None and settings.memory_enabled:
+        memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
+        memory_service.initialize_schema()
+        conversation_repository = ConversationHistoryRepository(SqliteConnectionFactory(resolved_paths.memory_db_path()))
+        if settings.chat_memory_initialize_schema == "always":
+            conversation_repository.initialize_schema()
+        memory_consolidator = MemoryConsolidatorService(
+            llm_client=getattr(agent, "chat", lambda prompt: ""),
+            conversation_history_repository=conversation_repository,
+        )
+        register_memory_commands(
+            registry,
+            memory_service,
+            memory_exporter=MemoryExporter(memory_service),
+            memory_consolidator=memory_consolidator,
+            sensitive_info_detector=SensitiveInfoDetector(),
+            conflict_resolver=MemoryConflictResolver(),
+        )
     return registry
 
 
