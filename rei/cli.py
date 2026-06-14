@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from rei.agent import ReiAgent, build_agent_executor
+from rei.briefing_commands import register_briefing_commands
 from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, OpenAiModelsClient, register_chat_commands
 from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
@@ -150,6 +151,7 @@ def create_command_registry(
     paths: ReiPaths | None = None,
     task_service: object | None = None,
     google_calendar_service: object | None = None,
+    briefing_service: object | None = None,
 ) -> CommandRegistry:
     registry = CommandRegistry()
     resolved_paths = paths or ReiPaths()
@@ -177,6 +179,8 @@ def create_command_registry(
         feed_properties=FeedProperties(),
     )
     register_feed_commands(registry, feed_service, feed_update_service, feed_summary_service)
+    if briefing_service is not None:
+        register_briefing_commands(registry, briefing_service)
     if settings is not None and settings.memory_enabled:
         memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()
