@@ -38,7 +38,10 @@ class CoreTools:
             text=True,
             encoding="utf-8",
         )
-        return completed.stdout.rstrip("\n")
+        output = completed.stdout.rstrip("\n")
+        if output:
+            return f"終了コード: {completed.returncode}\n{output}"
+        return f"終了コード: {completed.returncode}"
 
     def roll_dice(self, sides: int) -> int:
         if sides <= 0:

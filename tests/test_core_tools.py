@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -111,6 +112,18 @@ class CoreToolsTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             tools.execute_external_program("echo hello", [])
+
+    def test_execute_external_program_reports_stdout_stderr_and_exit_code(self):
+        tools = CoreTools()
+
+        output = tools.execute_external_program(
+            sys.executable,
+            ["-c", "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"],
+        )
+
+        self.assertIn("終了コード: 3", output)
+        self.assertIn("out", output)
+        self.assertIn("err", output)
 
 
 if __name__ == "__main__":
