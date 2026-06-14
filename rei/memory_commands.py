@@ -21,6 +21,8 @@ class _MemoryCommand:
         subcommand = args[0]
         if subcommand == "list":
             return self._list(stdout)
+        if subcommand == "search":
+            return self._search(args[1:], stdout)
         print(f"[error] unknown memory command: {subcommand}", file=stderr)
         return 2
 
@@ -31,6 +33,32 @@ class _MemoryCommand:
             return 0
         for memory in memories:
             print(f"{memory.id} | {memory.type.value} | {_content_preview(memory.content)}", file=stdout)
+        return 0
+
+    def _search(self, args: list[str], stdout: TextIO) -> int:
+        limit = 10
+        query_parts: list[str] = []
+        index = 0
+        while index < len(args):
+            if args[index] == "--limit" and index + 1 < len(args):
+                limit = int(args[index + 1])
+                index += 2
+                continue
+            query_parts.append(args[index])
+            index += 1
+        query = " ".join(query_parts)
+        if not query.strip():
+            print("検索クエリを入力してください", file=stdout)
+            return 0
+        if len(query) > 200:
+            print("検索クエリは 200 文字以内で入力してください", file=stdout)
+            return 0
+        memories = self.memory_service.search(query, limit)
+        if not memories:
+            print("該当する記憶が見つかりませんでした", file=stdout)
+            return 0
+        for memory in memories:
+            print(f"{memory.id} | {memory.type.value} | {memory.content}", file=stdout)
         return 0
 
 
