@@ -134,6 +134,31 @@ class FeedServiceTest(unittest.TestCase):
         self.assertEqual("unavailable", failures[0].error_message)
         self.assertEqual(503, failures[0].http_status)
 
+    def test_list_briefing_items_limits_per_feed_and_find_briefing_item(self):
+        with temporary_sqlite_database() as database:
+            service = FeedService(database.factory)
+            service.initialize_schema()
+            feed = service.add("https://example.com/feed.xml", "Example Feed")
+            service.save_fetched_items(
+                feed.id,
+                [
+                    FetchedFeedItem("Today", "https://example.com/today", datetime(2026, 4, 22, 7, 0, tzinfo=timezone.utc)),
+                    FetchedFeedItem("Yesterday", "https://example.com/yesterday", datetime(2026, 4, 21, 7, 0, tzinfo=timezone.utc)),
+                ],
+                datetime(2026, 4, 22, 8, 0, tzinfo=timezone.utc),
+            )
+
+            items = service.list_briefing_items(
+                datetime(2026, 4, 22, 0, 0, tzinfo=timezone.utc),
+                datetime(2026, 4, 22, 23, 59, tzinfo=timezone.utc),
+                3,
+            )
+            found = service.find_briefing_item(items[0].id)
+
+        self.assertEqual(["Today"], [item.title for item in items])
+        self.assertEqual("Example Feed", items[0].feed_name)
+        self.assertEqual(items[0], found)
+
 
 if __name__ == "__main__":
     unittest.main()

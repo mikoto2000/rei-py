@@ -138,7 +138,7 @@
 - [x] `FeedFetcher` を移植する。
 - [x] `FeedService` を移植する。
 - [x] `FeedUpdateService` を移植する。
-- [ ] `FeedSummaryService` を移植する。
+- [x] `FeedSummaryService` を移植する。
 - [ ] `DefaultFeedArticlePageFetcher` 相当を実装する。
 - [ ] `/feed add` を実装する。
 - [ ] `/feed list` を実装する。

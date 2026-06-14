@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from rei.feed_models import Feed, FeedFetchFailure, FeedItem, FetchedFeedItem
+from rei.feed_models import Feed, FeedBriefingItem, FeedFetchFailure, FeedItem, FetchedFeedItem
 
 
 @dataclass
@@ -237,6 +237,45 @@ class FeedService:
             ).fetchall()
         return [_map_feed_fetch_failure(row) for row in rows]
 
+    def list_briefing_items(self, from_: datetime, to: datetime, max_items_per_feed: int) -> list[FeedBriefingItem]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, title, url, published_at, feed_name
+                FROM (
+                    SELECT i.id, i.title, i.url, i.published_at,
+                           COALESCE(NULLIF(f.display_name, ''), NULLIF(f.title, ''), f.url) AS feed_name,
+                           ROW_NUMBER() OVER (PARTITION BY i.feed_id ORDER BY i.published_at DESC, i.id DESC) AS row_num
+                    FROM feed_items i
+                    JOIN feeds f ON f.id = i.feed_id
+                    WHERE f.enabled = 1
+                      AND i.published_at IS NOT NULL
+                      AND i.published_at >= ?
+                      AND i.published_at <= ?
+                )
+                WHERE row_num <= ?
+                ORDER BY published_at DESC, id DESC
+                """,
+                (_format_datetime(from_), _format_datetime(to), max_items_per_feed),
+            ).fetchall()
+        return [_map_feed_briefing_item(row) for row in rows]
+
+    def find_briefing_item(self, item_id: int) -> FeedBriefingItem:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT i.id, i.title, i.url, i.published_at,
+                       COALESCE(NULLIF(f.display_name, ''), NULLIF(f.title, ''), f.url) AS feed_name
+                FROM feed_items i
+                JOIN feeds f ON f.id = i.feed_id
+                WHERE i.id = ?
+                """,
+                (item_id,),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError(f"Feed item was not found: {item_id}")
+        return _map_feed_briefing_item(row)
+
     def _exists_by_url(self, url: str) -> bool:
         with self.connection_factory.connect() as connection:
             row = connection.execute("SELECT COUNT(*) FROM feeds WHERE url = ?", (url,)).fetchone()
@@ -278,6 +317,16 @@ def _map_feed_fetch_failure(row) -> FeedFetchFailure:
         failed_at=_parse_datetime(row[2]),
         error_message=row[3],
         http_status=row[4],
+    )
+
+
+def _map_feed_briefing_item(row) -> FeedBriefingItem:
+    return FeedBriefingItem(
+        id=row[0],
+        title=row[1],
+        url=row[2],
+        published_at=_parse_datetime(row[3]),
+        feed_name=row[4],
     )
 
 
