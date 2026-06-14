@@ -226,6 +226,19 @@ class AgentTest(unittest.TestCase):
         self.assertIn("feedSummarizeBriefing", [tool.name for tool in tools])
         self.assertIn("feedSummarizeItem", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_briefing_tools_when_provided(self):
+        class FakeBriefingTools:
+            def daily_briefing(self):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            briefing_tools=FakeBriefingTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("dailyBriefing", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}

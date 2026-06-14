@@ -63,6 +63,10 @@ _FEED_TOOL_SPECS = [
     ("feedSummarizeItem", "指定した記事 ID の見出し情報だけを使って要約します。", "feed_summarize_item"),
 ]
 
+_BRIEFING_TOOL_SPECS = [
+    ("dailyBriefing", "今日の日次ブリーフィングを返します。予定、未完了タスク、リマインダー、関連文書、注意点、次アクションをまとめて確認できます。", "daily_briefing"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -77,6 +81,7 @@ def build_langchain_tools(
     google_calendar_tools: Any | None = None,
     reminder_tools: Any | None = None,
     feed_tools: Any | None = None,
+    briefing_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -92,6 +97,8 @@ def build_langchain_tools(
         specs.append((reminder_tools, _REMINDER_TOOL_SPECS))
     if feed_tools is not None:
         specs.append((feed_tools, _FEED_TOOL_SPECS))
+    if briefing_tools is not None:
+        specs.append((briefing_tools, _BRIEFING_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -119,6 +126,7 @@ def build_agent_executor(
     google_calendar_tools: Any | None = None,
     reminder_tools: Any | None = None,
     feed_tools: Any | None = None,
+    briefing_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -140,6 +148,7 @@ def build_agent_executor(
         google_calendar_tools=google_calendar_tools,
         reminder_tools=reminder_tools,
         feed_tools=feed_tools,
+        briefing_tools=briefing_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

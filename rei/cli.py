@@ -11,6 +11,7 @@ from rei.agent import ReiAgent, build_agent_executor
 from rei.briefing_commands import register_briefing_commands
 from rei.briefing_narrators import AiBriefingNarrator
 from rei.briefing_service import BriefingService
+from rei.briefing_tools import BriefingTools
 from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, OpenAiModelsClient, register_chat_commands
 from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
@@ -91,6 +92,22 @@ def create_agent(
         feed_properties=FeedProperties(),
     )
     feed_tools = FeedTools(feed_service, feed_update_service, feed_summary_service)
+    briefing_memory_service = None
+    if resolved_settings.memory_enabled:
+        briefing_memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
+        briefing_memory_service.initialize_schema()
+    briefing_tools = BriefingTools(
+        BriefingService(
+            calendar_service=_EmptyCalendarService(),
+            task_service=_EmptyTaskService(),
+            vector_store=_EmptyVectorStore(),
+            briefing_narrator=AiBriefingNarrator(_AgentSummaryGeneratorPlaceholder()),
+            feed_service=feed_service,
+            feed_properties=FeedProperties(),
+            reminder_service=reminder_service,
+            memory_service=briefing_memory_service,
+        )
+    )
     try:
         executor = executor_factory(
             resolved_settings,
@@ -100,6 +117,7 @@ def create_agent(
             google_calendar_tools=google_calendar_tools,
             reminder_tools=reminder_tools,
             feed_tools=feed_tools,
+            briefing_tools=briefing_tools,
         )
     except TypeError:
         try:
@@ -137,7 +155,14 @@ def create_agent(
                                     feed_tools=feed_tools,
                                 )
                             except TypeError:
-                                executor = executor_factory(resolved_settings, system_prompt_loader())
+                                try:
+                                    executor = executor_factory(
+                                        resolved_settings,
+                                        system_prompt_loader(),
+                                        briefing_tools=briefing_tools,
+                                    )
+                                except TypeError:
+                                    executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,
