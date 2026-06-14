@@ -75,7 +75,7 @@
 - [x] `MemoryConflictResolver` を移植する。
 - [x] `MemoryConsolidatorService` を移植する。
 - [x] `MemoryExporter` を移植する。
-- [ ] `/memory list` を実装する。
+- [x] `/memory list` を実装する。
 - [ ] `/memory search` を実装する。
 - [ ] `/memory forget` を実装する。
 - [ ] `/memory export` を実装する。
