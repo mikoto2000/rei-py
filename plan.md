@@ -156,7 +156,7 @@
 - [x] `BriefingContext` / `DailyBriefing` / `BriefingNarration` を移植する。
 - [ ] `BriefingService` を移植する。
 - [x] `TemplateBriefingNarrator` を移植する。
-- [ ] `AiBriefingNarrator` を移植する。
+- [x] `AiBriefingNarrator` を移植する。
 - [ ] `/briefing today` を実装する。
 - [ ] Calendar, Task, Reminder, Feed, Vector Document, Memory を briefing に統合する。
 - [ ] AI tool: `dailyBriefing` を実装する。
