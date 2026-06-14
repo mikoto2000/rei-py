@@ -119,6 +119,20 @@ class SearchCommandTest(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertIn("[error] 検索結果の取得に失敗しました: Web search is disabled", stderr.getvalue())
 
+    def test_search_command_formats_cancellation(self):
+        class CancelledOrchestrator:
+            def search(self, query, limit):
+                raise KeyboardInterrupt()
+
+        registry = CommandRegistry()
+        register_search_commands(registry, CancelledOrchestrator())
+        stderr = io.StringIO()
+
+        exit_code = registry.dispatch("/search spring ai", stdout=io.StringIO(), stderr=stderr)
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("[cancelled]\n", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

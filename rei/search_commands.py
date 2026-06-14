@@ -38,6 +38,9 @@ class _SearchCommand:
                 parsed.threshold,
                 parsed.source,
             )
+        except KeyboardInterrupt:
+            print("[cancelled]", file=stderr)
+            return 0
         except Exception as error:
             print(f"[error] 検索結果の取得に失敗しました: {error}", file=stderr)
             return 1
