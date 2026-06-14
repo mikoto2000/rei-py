@@ -97,7 +97,7 @@
 
 ## Phase 7: タスク管理
 
-- [ ] Java 版 `Task` / `TaskStatus` / `TaskQuery` を移植する。
+- [x] Java 版 `Task` / `TaskStatus` / `TaskQuery` を移植する。
 - [ ] タスク永続化先を決める。Google Tasks とローカル DB の責務を分ける。
 - [ ] `TaskService` を移植する。
 - [ ] `/task auth` を実装する。
