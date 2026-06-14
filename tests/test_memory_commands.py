@@ -2,6 +2,7 @@ import io
 import unittest
 
 from rei.commands import CommandRegistry
+from rei.memory_exporter import ExportResult
 from rei.memory_commands import register_memory_commands
 from rei.memory_models import Memory, MemoryScope, MemoryStatus, MemoryType
 
@@ -25,6 +26,16 @@ class FakeMemoryService:
     def update_status(self, memory_id, status):
         self.updated_statuses.append((memory_id, status))
         return True
+
+
+class FakeMemoryExporter:
+    def __init__(self, result):
+        self.result = result
+        self.export_dirs = []
+
+    def export(self, export_directory):
+        self.export_dirs.append(export_directory)
+        return self.result
 
 
 class MemoryCommandsTest(unittest.TestCase):
@@ -134,6 +145,32 @@ class MemoryCommandsTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual([("1", MemoryStatus.DELETED)], service.updated_statuses)
         self.assertEqual("記憶 1 を削除しました\n", stdout.getvalue())
+
+    def test_memory_export_prints_no_target_message_when_count_zero(self):
+        registry = CommandRegistry()
+        register_memory_commands(
+            registry,
+            FakeMemoryService([]),
+            memory_exporter=FakeMemoryExporter(ExportResult(None, None, None, 0)),
+        )
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory export", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("エクスポート対象の記憶がありません\n", stdout.getvalue())
+
+    def test_memory_export_prints_result_and_uses_dir(self):
+        registry = CommandRegistry()
+        exporter = FakeMemoryExporter(ExportResult("latest.md", "dated.md", "dated.jsonl", 2))
+        register_memory_commands(registry, FakeMemoryService([]), memory_exporter=exporter)
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/memory export --dir out", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual(["out"], [str(path) for path in exporter.export_dirs])
+        self.assertEqual("エクスポート完了: latest.md\n件数: 2\n", stdout.getvalue())
 
 
 def _memory(memory_id, content, status=MemoryStatus.ACTIVE):

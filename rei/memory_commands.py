@@ -1,19 +1,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, TextIO
 
 from rei.commands import CommandRegistry
 from rei.memory_models import MemoryStatus
 
 
-def register_memory_commands(registry: CommandRegistry, memory_service: Any) -> None:
-    registry.register("memory", "記憶管理コマンド", _MemoryCommand(memory_service).run)
+def register_memory_commands(registry: CommandRegistry, memory_service: Any, memory_exporter: Any | None = None) -> None:
+    registry.register("memory", "記憶管理コマンド", _MemoryCommand(memory_service, memory_exporter).run)
 
 
 @dataclass(frozen=True)
 class _MemoryCommand:
     memory_service: Any
+    memory_exporter: Any | None = None
 
     def run(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
         if not args:
@@ -26,6 +28,8 @@ class _MemoryCommand:
             return self._search(args[1:], stdout)
         if subcommand == "forget":
             return self._forget(args[1:], stdout)
+        if subcommand == "export":
+            return self._export(args[1:], stdout, stderr)
         print(f"[error] unknown memory command: {subcommand}", file=stderr)
         return 2
 
@@ -78,6 +82,26 @@ class _MemoryCommand:
             return 0
         self.memory_service.update_status(memory_id, MemoryStatus.DELETED)
         print(f"記憶 {memory_id} を削除しました", file=stdout)
+        return 0
+
+    def _export(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        if self.memory_exporter is None:
+            print("[error] memory exporter is not configured", file=stderr)
+            return 1
+        export_dir = Path(".rei/memory-export")
+        index = 0
+        while index < len(args):
+            if args[index] == "--dir" and index + 1 < len(args):
+                export_dir = Path(args[index + 1])
+                index += 2
+                continue
+            index += 1
+        result = self.memory_exporter.export(export_dir)
+        if result.count == 0:
+            print("エクスポート対象の記憶がありません", file=stdout)
+            return 0
+        print(f"エクスポート完了: {result.latest_md}", file=stdout)
+        print(f"件数: {result.count}", file=stdout)
         return 0
 
 

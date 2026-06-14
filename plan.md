@@ -78,7 +78,7 @@
 - [x] `/memory list` を実装する。
 - [x] `/memory search` を実装する。
 - [x] `/memory forget` を実装する。
-- [ ] `/memory export` を実装する。
+- [x] `/memory export` を実装する。
 - [ ] `/memory summarize` を実装する。
 - [ ] `/memory consolidate` を実装する。
 - [ ] auto-trigger 条件を実装する。
