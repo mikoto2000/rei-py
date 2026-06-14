@@ -182,7 +182,7 @@
 
 - [x] embedding model 設定を追加する。
 - [x] embedding client wrapper を追加する。
-- [ ] `OverlappingTokenTextSplitter` を移植する。
+- [x] `OverlappingTokenTextSplitter` を移植する。
 - [ ] SQLite vector store schema を追加する。
 - [ ] cosine similarity 検索を実装する。
 - [ ] lexical prefilter / hybrid score を実装する。
