@@ -121,7 +121,7 @@
 
 ## Phase 9: Reminder
 
-- [ ] `Reminder` / `ReminderType` を移植する。
+- [x] `Reminder` / `ReminderType` を移植する。
 - [ ] reminder 用 DB schema を追加する。
 - [ ] `ReminderService` を移植する。
 - [ ] `/reminder add` を実装する。
