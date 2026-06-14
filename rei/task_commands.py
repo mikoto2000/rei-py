@@ -28,6 +28,10 @@ class _TaskCommand:
             return self._add(args[1:], stdout, stderr)
         if subcommand == "list":
             return self._list(args[1:], stdout, stderr)
+        if subcommand == "done":
+            return self._done(args[1:], stdout, stderr)
+        if subcommand == "delete":
+            return self._delete(args[1:], stdout, stderr)
         print(f"[error] unknown task command: {subcommand}", file=stderr)
         return 2
 
@@ -71,6 +75,28 @@ class _TaskCommand:
             due_date = "" if task.due_date is None else task.due_date.isoformat()
             tags = ",".join(task.tags)
             print(f"{task.id} | {task.priority} | {due_date} | {task.title} | {tags}", file=stdout)
+        return 0
+
+    def _done(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        parser = _TaskArgumentParser(prog="/task done", stderr=stderr, add_help=False)
+        parser.add_argument("id", type=int)
+        try:
+            parsed = parser.parse_args(args)
+        except SystemExit as error:
+            return int(error.code)
+        completed = self.task_service.complete(parsed.id)
+        print(f"完了: {completed.id} | {completed.title}", file=stdout)
+        return 0
+
+    def _delete(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        parser = _TaskArgumentParser(prog="/task delete", stderr=stderr, add_help=False)
+        parser.add_argument("id", type=int)
+        try:
+            parsed = parser.parse_args(args)
+        except SystemExit as error:
+            return int(error.code)
+        self.task_service.delete(parsed.id)
+        print(f"削除: {parsed.id}", file=stdout)
         return 0
 
 
