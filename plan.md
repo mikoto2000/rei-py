@@ -153,7 +153,7 @@
 
 ## Phase 11: Daily Briefing
 
-- [ ] `BriefingContext` / `DailyBriefing` / `BriefingNarration` を移植する。
+- [x] `BriefingContext` / `DailyBriefing` / `BriefingNarration` を移植する。
 - [ ] `BriefingService` を移植する。
 - [ ] `TemplateBriefingNarrator` を移植する。
 - [ ] `AiBriefingNarrator` を移植する。
