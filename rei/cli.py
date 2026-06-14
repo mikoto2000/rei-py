@@ -23,6 +23,7 @@ from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
 from rei.task_commands import register_task_commands
 from rei.task_service import TaskService
+from rei.task_tools import TaskTools
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -54,10 +55,17 @@ def create_agent(
         memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()
         memory_tools = MemoryTools(memory_service)
+    task_tools = TaskTools(TaskService())
     try:
-        executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools)
+        executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools, task_tools=task_tools)
     except TypeError:
-        executor = executor_factory(resolved_settings, system_prompt_loader())
+        try:
+            executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools)
+        except TypeError:
+            try:
+                executor = executor_factory(resolved_settings, system_prompt_loader(), task_tools=task_tools)
+            except TypeError:
+                executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,

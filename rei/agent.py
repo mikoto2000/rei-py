@@ -34,6 +34,15 @@ _MEMORY_TOOL_SPECS = [
     ("memoryForget", "指定した記憶を削除済みにします。", "memory_forget"),
 ]
 
+_TASK_TOOL_SPECS = [
+    ("taskList", "未完了タスクを一覧します", "task_list"),
+    ("taskCreate", "タスクを作成します。dueDate は yyyy-MM-dd 形式です。", "task_create"),
+    ("taskUpdate", "タスクを更新します。title, dueDate, priority, tags のうち必要な項目だけ指定できます。dueDate は yyyy-MM-dd 形式です。", "task_update"),
+    ("taskComplete", "タスクを完了にします", "task_complete"),
+    ("taskUpdateDeadline", "タスクの期限を更新します。dueDate は yyyy-MM-dd 形式です。null または空文字で期限をクリアします。", "task_update_deadline"),
+    ("taskDelete", "タスクを削除します", "task_delete"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -44,6 +53,7 @@ class ChatStreamEvent:
 def build_langchain_tools(
     core_tools: CoreTools | None = None,
     memory_tools: Any | None = None,
+    task_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -51,6 +61,8 @@ def build_langchain_tools(
     specs = [(tools, _TOOL_SPECS)]
     if memory_tools is not None:
         specs.append((memory_tools, _MEMORY_TOOL_SPECS))
+    if task_tools is not None:
+        specs.append((task_tools, _TASK_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -74,6 +86,7 @@ def build_agent_executor(
     executor_cls: Any | None = None,
     structured_tool_cls: Any | None = None,
     memory_tools: Any | None = None,
+    task_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -88,7 +101,12 @@ def build_agent_executor(
         temperature=settings.temperature,
         streaming=True,
     )
-    tools = build_langchain_tools(core_tools, memory_tools=memory_tools, structured_tool_cls=structured_tool_cls)
+    tools = build_langchain_tools(
+        core_tools,
+        memory_tools=memory_tools,
+        task_tools=task_tools,
+        structured_tool_cls=structured_tool_cls,
+    )
     prompt = prompt_cls.from_messages(
         [
             ("system", system_prompt),

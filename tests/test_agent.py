@@ -122,6 +122,39 @@ class AgentTest(unittest.TestCase):
         self.assertIn("memorySave", [tool.name for tool in tools])
         self.assertIn("memoryForget", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_task_tools_when_provided(self):
+        class FakeTaskTools:
+            def task_list(self):
+                pass
+
+            def task_create(self, title, dueDate, priority, tags):
+                pass
+
+            def task_update(self, id, title, dueDate, priority, tags):
+                pass
+
+            def task_complete(self, id):
+                pass
+
+            def task_update_deadline(self, id, dueDate):
+                pass
+
+            def task_delete(self, id):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            task_tools=FakeTaskTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("taskList", [tool.name for tool in tools])
+        self.assertIn("taskCreate", [tool.name for tool in tools])
+        self.assertIn("taskUpdate", [tool.name for tool in tools])
+        self.assertIn("taskComplete", [tool.name for tool in tools])
+        self.assertIn("taskUpdateDeadline", [tool.name for tool in tools])
+        self.assertIn("taskDelete", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}
