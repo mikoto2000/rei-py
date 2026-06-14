@@ -164,7 +164,7 @@
 ## Phase 12: URL Fetch と Web Search
 
 - [x] `UrlValidator` を移植する。
-- [ ] `UrlContentFetchService` を移植する。
+- [x] `UrlContentFetchService` を移植する。
 - [ ] AI tool: `fetchUrlContent` を実装する。
 - [ ] Web search provider interface を追加する。
 - [ ] DuckDuckGo HTML provider を移植する。

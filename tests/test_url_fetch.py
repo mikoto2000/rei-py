@@ -2,7 +2,26 @@ from __future__ import annotations
 
 import unittest
 
-from rei.url_fetch import UrlContentFetchResult, UrlValidator
+from rei.url_fetch import UrlContentFetchResult, UrlContentFetchService, UrlValidator
+
+
+class FakeHttpResponse:
+    def __init__(self, status_code: int, text: str | None):
+        self.status_code = status_code
+        self.text = text
+
+
+class FakeHttpClient:
+    def __init__(self, response=None, error: Exception | None = None):
+        self.response = response
+        self.error = error
+        self.requests = []
+
+    def get(self, url, *, timeout, headers):
+        self.requests.append((url, timeout, headers))
+        if self.error is not None:
+            raise self.error
+        return self.response
 
 
 class UrlContentFetchResultTest(unittest.TestCase):
@@ -63,6 +82,71 @@ class UrlValidatorTest(unittest.TestCase):
     def test_accepts_http_and_https(self):
         self.assertTrue(self.validator.validate("http://example.com").success)
         self.assertTrue(self.validator.validate("https://example.com").success)
+
+
+class UrlContentFetchServiceTest(unittest.TestCase):
+    def test_returns_content_on_2xx_text_response(self):
+        http_client = FakeHttpClient(FakeHttpResponse(200, "hello"))
+        service = UrlContentFetchService(UrlValidator(), http_client=http_client)
+
+        result = service.fetch("https://example.com")
+
+        self.assertTrue(result.success)
+        self.assertEqual("hello", result.content)
+        self.assertEqual(
+            (
+                "https://example.com",
+                30,
+                {"Accept": "text/plain,text/html,application/xhtml+xml,application/json"},
+            ),
+            http_client.requests[0],
+        )
+
+    def test_returns_http_error_on_4xx(self):
+        service = UrlContentFetchService(UrlValidator(), http_client=FakeHttpClient(FakeHttpResponse(404, "not found")))
+
+        result = service.fetch("https://example.com/not-found")
+
+        self.assertFalse(result.success)
+        self.assertEqual("HTTP_ERROR", result.error_type)
+        self.assertEqual("HTTP request failed with status: 404", result.error_message)
+        self.assertEqual(404, result.status_code)
+
+    def test_returns_http_error_on_5xx(self):
+        service = UrlContentFetchService(UrlValidator(), http_client=FakeHttpClient(FakeHttpResponse(503, "error")))
+
+        result = service.fetch("https://example.com/error")
+
+        self.assertFalse(result.success)
+        self.assertEqual("HTTP_ERROR", result.error_type)
+        self.assertEqual(503, result.status_code)
+
+    def test_returns_network_error_on_os_error(self):
+        service = UrlContentFetchService(UrlValidator(), http_client=FakeHttpClient(error=OSError("timeout")))
+
+        result = service.fetch("https://example.com")
+
+        self.assertFalse(result.success)
+        self.assertEqual("NETWORK_ERROR", result.error_type)
+        self.assertEqual("Network error: timeout", result.error_message)
+
+    def test_returns_network_error_on_keyboard_interrupt(self):
+        service = UrlContentFetchService(UrlValidator(), http_client=FakeHttpClient(error=KeyboardInterrupt()))
+
+        result = service.fetch("https://example.com")
+
+        self.assertFalse(result.success)
+        self.assertEqual("NETWORK_ERROR", result.error_type)
+        self.assertEqual("Request interrupted", result.error_message)
+
+    def test_returns_extraction_error_when_body_is_none(self):
+        service = UrlContentFetchService(UrlValidator(), http_client=FakeHttpClient(FakeHttpResponse(200, None)))
+
+        result = service.fetch("https://example.com")
+
+        self.assertFalse(result.success)
+        self.assertEqual("EXTRACTION_ERROR", result.error_type)
+        self.assertEqual("Response body is empty", result.error_message)
 
 
 if __name__ == "__main__":
