@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+import threading
+import time
 
 from rei.vector_document import (
+    AsyncVectorDocumentService,
     OverlappingTokenTextSplitter,
     SqliteVectorStore,
     VectorDocumentEntry,
@@ -249,6 +252,49 @@ class VectorDocumentServiceTest(unittest.TestCase):
         self.assertNotEqual(first.doc_id, second.doc_id)
         self.assertEqual([second], entries)
         self.assertEqual("doc-2", results[0].doc_id)
+
+
+class FakeSlowVectorDocumentService:
+    def __init__(self, block_event=None, error=None):
+        self.block_event = block_event
+        self.error = error
+        self.calls = []
+
+    def add(self, documents):
+        self.calls.append(list(documents))
+        if self.block_event is not None:
+            self.block_event.wait(timeout=2)
+        if self.error is not None:
+            raise self.error
+        return [VectorDocumentEntry("doc-1", "docs/spec.md", 1, "2026-03-28T00:00:00Z")]
+
+
+class AsyncVectorDocumentServiceTest(unittest.TestCase):
+    def test_add_async_runs_embedding_in_background_and_tracks_active_count(self):
+        block_event = threading.Event()
+        vector_service = FakeSlowVectorDocumentService(block_event)
+        service = AsyncVectorDocumentService(vector_service)
+
+        thread = service.add_async(["docs/spec.md"])
+        time.sleep(0.05)
+
+        self.assertTrue(service.has_active_embeddings())
+        block_event.set()
+        thread.join(timeout=2)
+
+        self.assertFalse(service.has_active_embeddings())
+        self.assertEqual([["docs/spec.md"]], vector_service.calls)
+        self.assertEqual([], service.errors)
+
+    def test_add_async_records_error_and_clears_active_count(self):
+        vector_service = FakeSlowVectorDocumentService(error=RuntimeError("boom"))
+        service = AsyncVectorDocumentService(vector_service)
+
+        thread = service.add_async(["docs/spec.md"])
+        thread.join(timeout=2)
+
+        self.assertFalse(service.has_active_embeddings())
+        self.assertEqual(["boom"], [str(error) for error in service.errors])
 
 
 if __name__ == "__main__":

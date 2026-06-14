@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -302,3 +303,31 @@ class VectorDocumentService:
         from datetime import datetime, timezone
 
         return datetime.now(timezone.utc).isoformat()
+
+
+class AsyncVectorDocumentService:
+    def __init__(self, vector_document_service: Any):
+        self.vector_document_service = vector_document_service
+        self._active_count = 0
+        self._lock = threading.Lock()
+        self.errors: list[BaseException] = []
+
+    def add_async(self, documents: list[str]) -> threading.Thread:
+        with self._lock:
+            self._active_count += 1
+        thread = threading.Thread(target=self._run_add, args=(list(documents),), daemon=True)
+        thread.start()
+        return thread
+
+    def has_active_embeddings(self) -> bool:
+        with self._lock:
+            return self._active_count > 0
+
+    def _run_add(self, documents: list[str]) -> None:
+        try:
+            self.vector_document_service.add(documents)
+        except BaseException as error:
+            self.errors.append(error)
+        finally:
+            with self._lock:
+                self._active_count -= 1

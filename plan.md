@@ -191,7 +191,7 @@
 - [x] `/embed search` を実装する。
 - [x] `/embed list` を実装する。
 - [x] `/embed delete` を実装する。
-- [ ] Async embedding job と終了確認を実装する。
+- [x] Async embedding job と終了確認を実装する。
 - [ ] AI tools: `vectorDocumentAdd`, `vectorDocumentSearch`, `vectorDocumentList`, `vectorDocumentDeleteByDocId`, `vectorDocumentDeleteBySource` を実装する。
 - [ ] chat / search / briefing へ RAG 結果を統合する。
 
