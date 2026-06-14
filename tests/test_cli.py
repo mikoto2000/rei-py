@@ -119,6 +119,30 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual("Google Tasks の認可が完了しました\n", stdout.getvalue())
 
+    def test_create_command_registry_registers_schedule_command(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        class FakeGoogleCalendarService:
+            def authorize(self):
+                pass
+
+            def refresh_token(self):
+                pass
+
+        registry = create_command_registry(
+            FakeAgent(),
+            ModelHolder("model-a"),
+            google_calendar_service=FakeGoogleCalendarService(),
+        )
+        stdout = io.StringIO()
+
+        exit_code = registry.dispatch("/schedule auth", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("Google Calendar の認可が完了しました\n", stdout.getvalue())
+
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:
             def invoke(self, payload):

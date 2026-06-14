@@ -11,6 +11,7 @@ from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
 from rei.conversation_history import ConversationHistoryRepository
 from rei.database import SqliteConnectionFactory
+from rei.google_calendar import GoogleCalendarService
 from rei.memory_commands import register_memory_commands
 from rei.memory_conflict_resolver import MemoryConflictResolver
 from rei.memory_consolidator import MemoryConsolidatorService
@@ -19,6 +20,7 @@ from rei.memory_service import MemoryService
 from rei.memory_tools import MemoryTools
 from rei.paths import ReiPaths
 from rei.sensitive_info_detector import SensitiveInfoDetector
+from rei.schedule_commands import register_schedule_commands
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
 from rei.task_commands import register_task_commands
@@ -80,6 +82,7 @@ def create_command_registry(
     settings: Settings | None = None,
     paths: ReiPaths | None = None,
     task_service: object | None = None,
+    google_calendar_service: object | None = None,
 ) -> CommandRegistry:
     registry = CommandRegistry()
     resolved_paths = paths or ReiPaths()
@@ -89,6 +92,11 @@ def create_command_registry(
     register_chat_commands(registry, agent, model_holder, models_service=models_service)
     register_config_commands(registry, ExternalConfigFileService(resolved_paths))
     register_task_commands(registry, task_service or TaskService())
+    calendar_service = google_calendar_service
+    if calendar_service is None and settings is not None:
+        calendar_service = GoogleCalendarService(settings, _DisabledGoogleCalendarClient())
+    if calendar_service is not None:
+        register_schedule_commands(registry, calendar_service)
     if settings is not None and settings.memory_enabled:
         memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()
@@ -108,6 +116,20 @@ def create_command_registry(
             conflict_resolver=MemoryConflictResolver(),
         )
     return registry
+
+
+class _DisabledGoogleCalendarClient:
+    def authorize(self, force_reauthorize=True):
+        raise RuntimeError("Google Calendar client is not configured")
+
+    def refresh_token(self):
+        raise RuntimeError("Google Calendar client is not configured")
+
+    def list_events(self, calendar_id, start, end):
+        raise RuntimeError("Google Calendar client is not configured")
+
+    def create_event(self, calendar_id, summary, start, end, location, description):
+        raise RuntimeError("Google Calendar client is not configured")
 
 
 def main(

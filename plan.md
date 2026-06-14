@@ -111,8 +111,8 @@
 
 - [x] Google OAuth credential / token 保存パスを Java 版と合わせる。
 - [x] Google Calendar API client wrapper を追加する。
-- [ ] `/schedule auth` を実装する。
-- [ ] `/schedule refresh-token` を実装する。
+- [x] `/schedule auth` を実装する。
+- [x] `/schedule refresh-token` を実装する。
 - [ ] `/schedule list` を実装する。
 - [ ] `/schedule add` を実装する。
 - [ ] AI tools: `googleCalendarListEvents`, `googleCalendarListEventsForDate`, `googleCalendarCreateEvent` を実装する。
