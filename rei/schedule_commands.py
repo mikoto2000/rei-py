@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import argparse
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, TextIO
 
 from rei.commands import CommandRegistry
@@ -23,6 +25,8 @@ class _ScheduleCommand:
             return self._auth(stdout)
         if subcommand == "refresh-token":
             return self._refresh_token(stdout)
+        if subcommand == "list":
+            return self._list(args[1:], stdout, stderr)
         print(f"[error] unknown schedule command: {subcommand}", file=stderr)
         return 2
 
@@ -35,3 +39,52 @@ class _ScheduleCommand:
         self.google_calendar_service.refresh_token()
         print("Google Calendar のトークンを更新しました", file=stdout)
         return 0
+
+    def _list(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        parser = _ScheduleArgumentParser(prog="/schedule list", stderr=stderr, add_help=False)
+        parser.add_argument("--date", dest="target_date", type=_parse_date)
+        parser.add_argument("--from", dest="from_value")
+        parser.add_argument("--to", dest="to_value")
+        try:
+            parsed = parser.parse_args(args)
+        except SystemExit as error:
+            return int(error.code)
+        if parsed.target_date is not None:
+            events = self.google_calendar_service.list_events_for_date(parsed.target_date)
+        else:
+            if parsed.from_value is not None:
+                start = self.google_calendar_service.parse_datetime(parsed.from_value)
+            else:
+                start = date.today().isoformat()
+                start = self.google_calendar_service.parse_datetime(start + "T00:00:00")
+            end = (
+                self.google_calendar_service.parse_datetime(parsed.to_value)
+                if parsed.to_value is not None
+                else start + _one_day()
+            )
+            events = self.google_calendar_service.list_events(start, end)
+        if not events:
+            print("予定はありません", file=stdout)
+            return 0
+        for event in events:
+            print(f"{event.id} | {event.start} | {event.end} | {event.summary} | {event.location}", file=stdout)
+        return 0
+
+
+class _ScheduleArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, stderr: TextIO, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._stderr = stderr
+
+    def _print_message(self, message, file=None):
+        super()._print_message(message, self._stderr)
+
+
+def _parse_date(value: str) -> date:
+    return date.fromisoformat(value)
+
+
+def _one_day():
+    from datetime import timedelta
+
+    return timedelta(days=1)

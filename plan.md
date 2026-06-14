@@ -113,7 +113,7 @@
 - [x] Google Calendar API client wrapper を追加する。
 - [x] `/schedule auth` を実装する。
 - [x] `/schedule refresh-token` を実装する。
-- [ ] `/schedule list` を実装する。
+- [x] `/schedule list` を実装する。
 - [ ] `/schedule add` を実装する。
 - [ ] AI tools: `googleCalendarListEvents`, `googleCalendarListEventsForDate`, `googleCalendarCreateEvent` を実装する。
 - [ ] Google Tasks API client wrapper を追加する。
