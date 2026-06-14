@@ -1,8 +1,15 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
-from rei.vector_document import OverlappingTokenTextSplitter, SqliteVectorStore, VectorDocumentSearchResult
+from rei.vector_document import (
+    OverlappingTokenTextSplitter,
+    SqliteVectorStore,
+    VectorDocumentEntry,
+    VectorDocumentSearchResult,
+    VectorDocumentService,
+)
 from tests.database_fixtures import temporary_sqlite_database
 
 
@@ -79,6 +86,10 @@ class FakeEmbeddingClient:
     def embed_text(self, text):
         self.calls.append(text)
         return self.embeddings_by_text[text]
+
+    def embed_texts(self, texts):
+        self.calls.extend(texts)
+        return [self.embeddings_by_text[text] for text in texts]
 
 
 class SqliteVectorStoreSearchTest(unittest.TestCase):
@@ -175,6 +186,69 @@ class SqliteVectorStoreSearchTest(unittest.TestCase):
             },
             result.metadata,
         )
+
+
+class VectorDocumentServiceTest(unittest.TestCase):
+    def test_add_list_search_and_delete_documents(self):
+        with temporary_sqlite_database() as database:
+            document = database.path.parent / "spring-ai.txt"
+            document.write_text("Spring AI guide for building AI assistants.", encoding="utf-8")
+            embedding_client = FakeEmbeddingClient(
+                {
+                    "Spring AI guide for building AI assistants.": [1.0, 0.0],
+                    "spring ai": [1.0, 0.0],
+                }
+            )
+            store = SqliteVectorStore(database.factory)
+            service = VectorDocumentService(
+                store,
+                embedding_client,
+                splitter=OverlappingTokenTextSplitter(100, 0),
+                id_factory=lambda: "doc-1",
+                now_factory=lambda: "2026-03-28T00:00:00Z",
+            )
+            service.initialize_schema()
+
+            added = service.add([str(document)])
+            entries = service.list()
+            results = service.search("spring ai", top_k=3, threshold=None, source=None)
+            deleted = service.delete_by_doc_id("doc-1")
+
+        self.assertEqual([VectorDocumentEntry("doc-1", str(document.resolve()), 1, "2026-03-28T00:00:00Z")], added)
+        self.assertEqual(added, entries)
+        self.assertEqual("Spring AI guide for building AI assistants.", results[0].snippet)
+        self.assertTrue(deleted)
+
+    def test_add_replaces_existing_document_with_same_source(self):
+        with temporary_sqlite_database() as database:
+            document = database.path.parent / "spring-ai.txt"
+            document.write_text("first version", encoding="utf-8")
+            embedding_client = FakeEmbeddingClient(
+                {
+                    "first version": [1.0, 0.0],
+                    "second version": [0.0, 1.0],
+                    "second": [0.0, 1.0],
+                }
+            )
+            ids = iter(["doc-1", "doc-2"])
+            service = VectorDocumentService(
+                SqliteVectorStore(database.factory),
+                embedding_client,
+                splitter=OverlappingTokenTextSplitter(100, 0),
+                id_factory=lambda: next(ids),
+                now_factory=lambda: "2026-03-28T00:00:00Z",
+            )
+            service.initialize_schema()
+            first = service.add([str(document)])[0]
+            document.write_text("second version", encoding="utf-8")
+
+            second = service.add([str(document)])[0]
+            entries = service.list()
+            results = service.search("second", top_k=3, threshold=None, source=None)
+
+        self.assertNotEqual(first.doc_id, second.doc_id)
+        self.assertEqual([second], entries)
+        self.assertEqual("doc-2", results[0].doc_id)
 
 
 if __name__ == "__main__":

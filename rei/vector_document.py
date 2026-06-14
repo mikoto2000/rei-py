@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,14 @@ class VectorDocumentSearchResult:
     snippet: str
     chunk_id: str = field(default="", compare=False)
     metadata: dict[str, Any] | None = field(default=None, compare=False)
+
+
+@dataclass(frozen=True)
+class VectorDocumentEntry:
+    doc_id: str
+    source: str
+    chunk_count: int
+    ingested_at: str
 
 
 @dataclass(frozen=True)
@@ -129,6 +138,38 @@ class SqliteVectorStore:
                 )
             connection.commit()
 
+    def replace_by_source(
+        self,
+        *,
+        doc_id: str,
+        source: str,
+        ingested_at: str,
+        chunks: list[tuple[str, int, str, list[float]]],
+    ) -> VectorDocumentEntry:
+        self.delete_by_source(source)
+        self.replace_document_chunks(doc_id=doc_id, source=source, ingested_at=ingested_at, chunks=chunks)
+        return VectorDocumentEntry(doc_id, source, len(chunks), ingested_at)
+
+    def list(self) -> list[VectorDocumentEntry]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                "SELECT doc_id, source, chunk_count, ingested_at FROM vector_documents ORDER BY ingested_at DESC, doc_id"
+            ).fetchall()
+        return [VectorDocumentEntry(row[0], row[1], int(row[2]), row[3]) for row in rows]
+
+    def delete_by_doc_id(self, doc_id: str) -> bool:
+        with self.connection_factory.connect() as connection:
+            cursor = connection.execute("DELETE FROM vector_documents WHERE doc_id = ?", (doc_id,))
+            connection.commit()
+        return cursor.rowcount > 0
+
+    def delete_by_source(self, source: str) -> int:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute("SELECT doc_id FROM vector_documents WHERE source = ?", (source,)).fetchall()
+            connection.execute("DELETE FROM vector_documents WHERE source = ?", (source,))
+            connection.commit()
+        return len(rows)
+
     def search(
         self,
         query: str,
@@ -193,3 +234,71 @@ def _lexical_score(text: str, query_terms: list[str]) -> float:
     lower = (text or "").lower()
     matched = sum(1 for term in query_terms if term in lower)
     return matched / len(query_terms)
+
+
+@dataclass(frozen=True)
+class VectorDocumentService:
+    vector_store: SqliteVectorStore
+    embedding_client: Any
+    splitter: OverlappingTokenTextSplitter = field(default_factory=lambda: OverlappingTokenTextSplitter(500, 50))
+    id_factory: Callable[[], str] | None = None
+    now_factory: Callable[[], str] | None = None
+
+    def initialize_schema(self) -> None:
+        self.vector_store.initialize_schema()
+
+    def add(self, documents: list[str]) -> list[VectorDocumentEntry]:
+        entries = []
+        for document_path in documents:
+            path = Path(document_path).expanduser().resolve()
+            text = path.read_text(encoding="utf-8")
+            chunks = self.splitter.split_text(text)
+            embeddings = self.embedding_client.embed_texts(chunks)
+            doc_id = self._new_doc_id()
+            ingested_at = self._now()
+            chunk_rows = [
+                (f"{doc_id}#{index}", index, chunk, embeddings[index])
+                for index, chunk in enumerate(chunks)
+            ]
+            entries.append(
+                self.vector_store.replace_by_source(
+                    doc_id=doc_id,
+                    source=str(path),
+                    ingested_at=ingested_at,
+                    chunks=chunk_rows,
+                )
+            )
+        return entries
+
+    def list(self) -> list[VectorDocumentEntry]:
+        return self.vector_store.list()
+
+    def search(self, query: str, top_k: int | None, threshold: float | None, source: str | None):
+        normalized_source = None if source is None or not str(source).strip() else str(Path(source).expanduser().resolve())
+        return self.vector_store.search(
+            query,
+            self.embedding_client,
+            top_k=5 if top_k is None else top_k,
+            threshold=threshold,
+            source=normalized_source,
+        )
+
+    def delete_by_doc_id(self, doc_id: str) -> bool:
+        return self.vector_store.delete_by_doc_id(doc_id)
+
+    def delete_by_source(self, source: str) -> int:
+        return self.vector_store.delete_by_source(str(Path(source).expanduser().resolve()))
+
+    def _new_doc_id(self) -> str:
+        if self.id_factory is not None:
+            return self.id_factory()
+        import uuid
+
+        return str(uuid.uuid4())
+
+    def _now(self) -> str:
+        if self.now_factory is not None:
+            return self.now_factory()
+        from datetime import datetime, timezone
+
+        return datetime.now(timezone.utc).isoformat()

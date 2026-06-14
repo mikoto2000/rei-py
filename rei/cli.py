@@ -17,6 +17,8 @@ from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
 from rei.conversation_history import ConversationHistoryRepository
 from rei.database import SqliteConnectionFactory
+from rei.embed_commands import register_embed_commands
+from rei.embedding_client import OpenAiEmbeddingClient
 from rei.feed_article_page_fetcher import DefaultFeedArticlePageFetcher
 from rei.feed_commands import register_feed_commands
 from rei.feed_fetcher import FeedFetcher
@@ -56,6 +58,7 @@ from rei.web_search import (
     WebSearchService,
     WebSearchTools,
 )
+from rei.vector_document import OverlappingTokenTextSplitter, SqliteVectorStore, VectorDocumentService
 
 
 class _ArgumentParser(argparse.ArgumentParser):
@@ -265,6 +268,15 @@ def create_command_registry(
             WebSearchAggregator(),
         ),
     )
+    if settings is not None:
+        vector_store = SqliteVectorStore(SqliteConnectionFactory(resolved_paths.vector_store_db_path()))
+        vector_service = VectorDocumentService(
+            vector_store,
+            OpenAiEmbeddingClient(settings),
+            splitter=OverlappingTokenTextSplitter(500, 50),
+        )
+        vector_service.initialize_schema()
+        register_embed_commands(registry, vector_service)
     if settings is not None and settings.memory_enabled:
         memory_service = briefing_memory_service or MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()

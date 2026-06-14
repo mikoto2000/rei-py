@@ -251,6 +251,35 @@ class CliTest(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertIn("Web search is disabled", stderr.getvalue())
 
+    def test_create_command_registry_registers_embed_command(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            embedding_model="embedding-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=False,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            registry = create_command_registry(
+                FakeAgent(),
+                ModelHolder("model-a"),
+                settings=settings,
+                paths=ReiPaths(Path(tmpdir)),
+            )
+            stdout = io.StringIO()
+
+            exit_code = registry.dispatch("/embed list", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("登録済み文書はありません\n", stdout.getvalue())
+
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:
             def invoke(self, payload):

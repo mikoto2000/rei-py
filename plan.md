@@ -187,10 +187,10 @@
 - [x] cosine similarity 検索を実装する。
 - [x] lexical prefilter / hybrid score を実装する。
 - [x] source / docId / chunkId metadata を保存する。
-- [ ] `/embed add` を実装する。
-- [ ] `/embed search` を実装する。
-- [ ] `/embed list` を実装する。
-- [ ] `/embed delete` を実装する。
+- [x] `/embed add` を実装する。
+- [x] `/embed search` を実装する。
+- [x] `/embed list` を実装する。
+- [x] `/embed delete` を実装する。
 - [ ] Async embedding job と終了確認を実装する。
 - [ ] AI tools: `vectorDocumentAdd`, `vectorDocumentSearch`, `vectorDocumentList`, `vectorDocumentDeleteByDocId`, `vectorDocumentDeleteBySource` を実装する。
 - [ ] chat / search / briefing へ RAG 結果を統合する。
