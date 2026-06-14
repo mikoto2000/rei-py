@@ -197,12 +197,12 @@
 
 ## Phase 14: sqlite-vec 対応
 
-- [ ] Java 版 `sqlite-vec` の利用状況を再確認する。
-- [ ] Python では `sqlite-vec` Python package / extension / pure Python fallback のどれを使うか決める。
-- [ ] `rei.sqlite-vec.*` 設定を移植する。
-- [ ] extension auto-download が必要か判断する。
-- [ ] platform detection と cache-dir 方針を決める。
-- [ ] sqlite-vec 有効時と無効時の検索結果互換テストを追加する。
+- [x] Java 版 `sqlite-vec` の利用状況を再確認する。
+- [x] Python では `sqlite-vec` Python package / extension / pure Python fallback のどれを使うか決める。
+- [x] `rei.sqlite-vec.*` 設定を移植する。
+- [x] extension auto-download が必要か判断する。
+- [x] platform detection と cache-dir 方針を決める。
+- [x] sqlite-vec 有効時と無効時の検索結果互換テストを追加する。
 
 ## Phase 15: Search Knowledge
 

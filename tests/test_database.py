@@ -19,6 +19,21 @@ class SqliteConnectionFactoryTest(unittest.TestCase):
 
             self.assertTrue(db_path.is_file())
 
+    def test_connect_loads_optional_sqlite_extension(self):
+        calls = []
+
+        class FakeLoader:
+            def load(self, connection):
+                calls.append(connection)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            factory = SqliteConnectionFactory(Path(tmpdir) / "test.db", extension_loader=FakeLoader())
+
+            with factory.connect() as connection:
+                self.assertEqual((1,), connection.execute("SELECT 1").fetchone())
+
+        self.assertEqual(1, len(calls))
+
     def test_transaction_commits_successful_work(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             factory = SqliteConnectionFactory(Path(tmpdir) / "test.db")

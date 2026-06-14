@@ -24,6 +24,11 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("primary", settings.google_calendar_default_calendar_id)
         self.assertEqual("", settings.google_calendar_time_zone)
         self.assertTrue(settings.google_task_enabled)
+        self.assertEqual("0.1.9", settings.sqlite_vec_version)
+        self.assertTrue(settings.sqlite_vec_auto_download)
+        self.assertEqual(Path.cwd() / ".rei" / "extensions" / "sqlite-vec", settings.sqlite_vec_cache_dir)
+        self.assertIsNone(settings.sqlite_vec_extension_path)
+        self.assertEqual("https://github.com/asg017/sqlite-vec/releases/download", settings.sqlite_vec_release_base_url)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -43,6 +48,11 @@ class SettingsTest(unittest.TestCase):
                 "REI_GOOGLE_CALENDAR_DEFAULT_CALENDAR_ID": "work",
                 "REI_GOOGLE_CALENDAR_TIME_ZONE": "Asia/Tokyo",
                 "REI_GOOGLE_TASK_ENABLED": "false",
+                "REI_SQLITE_VEC_VERSION": "0.2.0",
+                "REI_SQLITE_VEC_AUTO_DOWNLOAD": "false",
+                "REI_SQLITE_VEC_CACHE_DIR": "/tmp/sqlite-vec-cache",
+                "REI_SQLITE_VEC_EXTENSION_PATH": "/tmp/vec0.so",
+                "REI_SQLITE_VEC_RELEASE_BASE_URL": "https://example.test/releases",
             }
         )
 
@@ -61,6 +71,11 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("work", settings.google_calendar_default_calendar_id)
         self.assertEqual("Asia/Tokyo", settings.google_calendar_time_zone)
         self.assertFalse(settings.google_task_enabled)
+        self.assertEqual("0.2.0", settings.sqlite_vec_version)
+        self.assertFalse(settings.sqlite_vec_auto_download)
+        self.assertEqual(Path("/tmp/sqlite-vec-cache"), settings.sqlite_vec_cache_dir)
+        self.assertEqual(Path("/tmp/vec0.so"), settings.sqlite_vec_extension_path)
+        self.assertEqual("https://example.test/releases", settings.sqlite_vec_release_base_url)
 
     def test_google_paths_default_under_working_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -68,6 +83,7 @@ class SettingsTest(unittest.TestCase):
 
         self.assertEqual(Path(tmpdir) / ".rei" / "google-calendar-credentials.json", settings.google_credentials_path)
         self.assertEqual(Path(tmpdir) / ".rei" / "google-calendar-tokens", settings.google_tokens_directory)
+        self.assertEqual(Path(tmpdir) / ".rei" / "extensions" / "sqlite-vec", settings.sqlite_vec_cache_dir)
 
     def test_env_base_url_without_path_is_normalized_for_openai_sdk(self):
         settings = Settings.from_env({"REI_OPENAI_BASE_URL": "http://localhost:11434"})

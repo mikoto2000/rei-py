@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Iterator
+from typing import Any, Iterable, Iterator
 
 from rei.paths import ReiPaths
 
@@ -12,10 +12,14 @@ from rei.paths import ReiPaths
 @dataclass(frozen=True)
 class SqliteConnectionFactory:
     db_path: Path
+    extension_loader: Any | None = None
 
     def connect(self) -> sqlite3.Connection:
         ReiPaths.ensure_parent_directory_exists(self.db_path)
-        return sqlite3.connect(self.db_path)
+        connection = sqlite3.connect(self.db_path)
+        if self.extension_loader is not None:
+            self.extension_loader.load(connection)
+        return connection
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:

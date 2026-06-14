@@ -191,6 +191,29 @@ class SqliteVectorStoreSearchTest(unittest.TestCase):
             result.metadata,
         )
 
+    def test_search_results_are_compatible_when_sqlite_vec_loader_is_configured(self):
+        class NoopLoader:
+            def load(self, connection):
+                connection.execute("SELECT 1")
+
+        with temporary_sqlite_database() as database:
+            from rei.database import SqliteConnectionFactory
+
+            factory = SqliteConnectionFactory(database.path, extension_loader=NoopLoader())
+            store = SqliteVectorStore(factory)
+            store.initialize_schema()
+            store.replace_document_chunks(
+                doc_id="doc-1",
+                source="/tmp/docs/spec.md",
+                ingested_at="2026-03-28T00:00:00Z",
+                chunks=[("doc-1-0", 0, "spring ai content", [1.0, 0.0])],
+            )
+
+            results = store.search("spring ai", FakeEmbeddingClient({"spring ai": [1.0, 0.0]}), top_k=1)
+
+        self.assertEqual("doc-1", results[0].doc_id)
+        self.assertEqual("spring ai content", results[0].snippet)
+
 
 class VectorDocumentServiceTest(unittest.TestCase):
     def test_add_list_search_and_delete_documents(self):

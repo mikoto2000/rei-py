@@ -31,6 +31,11 @@ class Settings:
     google_calendar_time_zone: str = ""
     google_task_enabled: bool = True
     embedding_model: str = "qwen3-embedding:8b"
+    sqlite_vec_version: str = "0.1.9"
+    sqlite_vec_auto_download: bool = True
+    sqlite_vec_cache_dir: Path = Path(".rei/extensions/sqlite-vec")
+    sqlite_vec_extension_path: Path | None = None
+    sqlite_vec_release_base_url: str = "https://github.com/asg017/sqlite-vec/releases/download"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -160,6 +165,54 @@ class Settings:
                     "true",
                 ),
             ),
+            sqlite_vec_version=_required_string(
+                "REI_SQLITE_VEC_VERSION",
+                _env_or_config_or_default(
+                    source,
+                    "REI_SQLITE_VEC_VERSION",
+                    config,
+                    "rei.sqlite-vec.version",
+                    "0.1.9",
+                ),
+            ),
+            sqlite_vec_auto_download=_bool_setting(
+                "REI_SQLITE_VEC_AUTO_DOWNLOAD",
+                _env_or_config_or_default(
+                    source,
+                    "REI_SQLITE_VEC_AUTO_DOWNLOAD",
+                    config,
+                    "rei.sqlite-vec.auto-download",
+                    "true",
+                ),
+            ),
+            sqlite_vec_cache_dir=Path(
+                _env_or_config_or_default(
+                    source,
+                    "REI_SQLITE_VEC_CACHE_DIR",
+                    config,
+                    "rei.sqlite-vec.cache-dir",
+                    str(working_directory / ".rei" / "extensions" / "sqlite-vec"),
+                )
+            ),
+            sqlite_vec_extension_path=_optional_path(
+                _env_or_config_or_default(
+                    source,
+                    "REI_SQLITE_VEC_EXTENSION_PATH",
+                    config,
+                    "rei.sqlite-vec.extension-path",
+                    "",
+                )
+            ),
+            sqlite_vec_release_base_url=_required_string(
+                "REI_SQLITE_VEC_RELEASE_BASE_URL",
+                _env_or_config_or_default(
+                    source,
+                    "REI_SQLITE_VEC_RELEASE_BASE_URL",
+                    config,
+                    "rei.sqlite-vec.release-base-url",
+                    "https://github.com/asg017/sqlite-vec/releases/download",
+                ),
+            ),
         )
 
 
@@ -262,6 +315,12 @@ def _required_string(name: str, value: str) -> str:
     if value is None or not str(value).strip():
         raise SettingsError(f"{name} must not be blank")
     return str(value)
+
+
+def _optional_path(value: str | None) -> Path | None:
+    if value is None or not str(value).strip():
+        return None
+    return Path(str(value))
 
 
 def _float_setting(name: str, value: str) -> float:
