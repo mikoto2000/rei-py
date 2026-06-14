@@ -9,6 +9,8 @@ from typing import TextIO
 
 from rei.agent import ReiAgent, build_agent_executor
 from rei.briefing_commands import register_briefing_commands
+from rei.briefing_narrators import AiBriefingNarrator
+from rei.briefing_service import BriefingService
 from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, OpenAiModelsClient, register_chat_commands
 from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
@@ -179,10 +181,26 @@ def create_command_registry(
         feed_properties=FeedProperties(),
     )
     register_feed_commands(registry, feed_service, feed_update_service, feed_summary_service)
-    if briefing_service is not None:
-        register_briefing_commands(registry, briefing_service)
+    briefing_memory_service = None
     if settings is not None and settings.memory_enabled:
-        memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
+        briefing_memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
+        briefing_memory_service.initialize_schema()
+    register_briefing_commands(
+        registry,
+        briefing_service
+        or BriefingService(
+            calendar_service=_briefing_calendar_service(calendar_service),
+            task_service=_briefing_task_service(task_service),
+            vector_store=_EmptyVectorStore(),
+            briefing_narrator=AiBriefingNarrator(_AgentSummaryGenerator(agent)),
+            feed_service=feed_service,
+            feed_properties=FeedProperties(),
+            reminder_service=reminder_service,
+            memory_service=briefing_memory_service,
+        ),
+    )
+    if settings is not None and settings.memory_enabled:
+        memory_service = briefing_memory_service or MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()
         conversation_repository = ConversationHistoryRepository(SqliteConnectionFactory(resolved_paths.memory_db_path()))
         if settings.chat_memory_initialize_schema == "always":
@@ -219,6 +237,33 @@ class _DisabledGoogleCalendarClient:
 class _DisabledWebPageFetcher:
     def fetch(self, result):
         raise RuntimeError("web page fetcher is not configured")
+
+
+class _EmptyCalendarService:
+    def list_events_for_date(self, target_date):
+        return []
+
+
+class _EmptyTaskService:
+    def list_open(self):
+        return []
+
+
+class _EmptyVectorStore:
+    def similarity_search(self, query, top_k=3):
+        return []
+
+
+def _briefing_calendar_service(calendar_service):
+    if calendar_service is not None and hasattr(calendar_service, "list_events_for_date"):
+        return calendar_service
+    return _EmptyCalendarService()
+
+
+def _briefing_task_service(task_service):
+    if task_service is not None and hasattr(task_service, "list_open"):
+        return task_service
+    return _EmptyTaskService()
 
 
 class _AgentSummaryGenerator:

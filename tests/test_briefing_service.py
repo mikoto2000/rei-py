@@ -8,6 +8,8 @@ from rei.briefing_models import BriefingContext, BriefingNarration
 from rei.briefing_service import BriefingService
 from rei.feed_models import FeedBriefingItem, FeedProperties
 from rei.google_calendar import GoogleCalendarEventSummary
+from rei.memory_models import Memory, MemoryScope, MemoryStatus, MemoryType
+from rei.reminder_models import Reminder, ReminderType
 from rei.task_models import Task, TaskStatus
 
 
@@ -76,8 +78,26 @@ class FakeInterestUpdateService:
         return list(self.updates)
 
 
+class FakeReminderService:
+    def __init__(self, reminders):
+        self.reminders = reminders
+
+    def list_active(self):
+        return list(self.reminders)
+
+
+class FakeMemoryService:
+    def __init__(self, memories):
+        self.memories = memories
+        self.searches = []
+
+    def search(self, query, limit):
+        self.searches.append((query, limit))
+        return list(self.memories)
+
+
 class BriefingServiceTest(unittest.TestCase):
-    def test_briefing_for_aggregates_events_tasks_documents_feed_and_interest(self):
+    def test_briefing_for_aggregates_events_tasks_documents_feed_interest_reminders_and_memory(self):
         target_date = date(2026, 3, 27)
         event = GoogleCalendarEventSummary(
             id="evt-1",
@@ -95,6 +115,28 @@ class BriefingServiceTest(unittest.TestCase):
             url="https://example.com/spring-ai",
             published_at=datetime(2026, 3, 27, 5, 0, 0, tzinfo=timezone.utc),
             feed_name="Example Feed",
+        )
+        reminder = Reminder(
+            id=10,
+            message="定例会議の準備",
+            type=ReminderType.AT_TIME,
+            remind_at=datetime(2026, 3, 27, 8, 30, tzinfo=timezone.utc),
+            target_at=None,
+            minutes_before=None,
+            notified=False,
+            created_at=datetime(2026, 3, 26, 9, 0, tzinfo=timezone.utc),
+            notified_at=None,
+        )
+        memory = Memory(
+            id="mem-1",
+            content="顧客定例では価格改定の説明を優先する",
+            type=MemoryType.KNOWLEDGE,
+            scope=MemoryScope.PROJECT,
+            status=MemoryStatus.ACTIVE,
+            confidence=0.9,
+            expires_at=None,
+            created_at=datetime(2026, 3, 20, tzinfo=timezone.utc),
+            updated_at=datetime(2026, 3, 20, tzinfo=timezone.utc),
         )
         narrator = FakeNarrator(
             BriefingNarration(
@@ -115,6 +157,8 @@ class BriefingServiceTest(unittest.TestCase):
             feed_service=feed_service,
             feed_properties=FeedProperties(briefing_max_items=20),
             interest_update_service=interest_service,
+            reminder_service=FakeReminderService([reminder]),
+            memory_service=FakeMemoryService([memory]),
         )
 
         briefing = service.briefing_for(target_date)
@@ -123,7 +167,14 @@ class BriefingServiceTest(unittest.TestCase):
         self.assertEqual([event], briefing.events)
         self.assertEqual([overdue_task, today_task], briefing.open_tasks)
         self.assertEqual([overdue_task], briefing.overdue_tasks)
-        self.assertEqual(["docs/proposal.md | 顧客向け提案資料の要点"], briefing.related_documents)
+        self.assertEqual(
+            [
+                "docs/proposal.md | 顧客向け提案資料の要点",
+                "memory:mem-1 | 顧客定例では価格改定の説明を優先する",
+            ],
+            briefing.related_documents,
+        )
+        self.assertEqual([reminder], briefing.reminders)
         self.assertEqual([feed_item], briefing.feed_items)
         self.assertEqual(["Neovim 開発環境 | Neovim docs | https://example.com/nvim"], briefing.interest_updates)
         self.assertEqual("午前は顧客定例、午後は提案書更新のフォローが中心です。", briefing.overview)
@@ -136,10 +187,12 @@ class BriefingServiceTest(unittest.TestCase):
         )
         self.assertEqual([24], interest_service.calls)
         self.assertEqual("顧客定例 提案書更新 議事メモ整理", service.vector_store.queries[0][0])
+        self.assertEqual([("顧客定例 提案書更新 議事メモ整理", 3)], service.memory_service.searches)
         self.assertEqual([event], narrator.contexts[0].events)
         self.assertEqual([overdue_task], narrator.contexts[0].overdue_tasks)
         self.assertEqual([feed_item], narrator.contexts[0].feed_items)
         self.assertEqual(["Neovim 開発環境 | Neovim docs | https://example.com/nvim"], narrator.contexts[0].interest_updates)
+        self.assertEqual([reminder], narrator.contexts[0].reminders)
 
     def test_briefing_for_uses_fallback_when_no_events_and_no_tasks(self):
         narrator = FakeNarrator(BriefingNarration("unused", [], []))

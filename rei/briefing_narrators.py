@@ -54,6 +54,9 @@ def _build_prompt(context: BriefingContext) -> str:
             "期限切れタスク:",
             _format_tasks(context.overdue_tasks),
             "",
+            "リマインダー:",
+            _format_reminders(context.reminders),
+            "",
             "関連文書:",
             _format_documents(context.related_documents),
         ]
@@ -76,6 +79,12 @@ def _format_documents(related_documents: list[str]) -> str:
     if not related_documents:
         return "- なし"
     return "\n".join(f"- {document}" for document in related_documents)
+
+
+def _format_reminders(reminders) -> str:
+    if not reminders:
+        return "- なし"
+    return "\n".join(f"- {reminder.id} | {reminder.remind_at} | {reminder.message}" for reminder in reminders)
 
 
 def _parse_response(response: str | None) -> BriefingNarration:

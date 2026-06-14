@@ -215,6 +215,24 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertIn("日次ブリーフィング | 2026-03-27", stdout.getvalue())
 
+    def test_create_command_registry_registers_default_briefing_command(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            registry = create_command_registry(
+                FakeAgent(),
+                ModelHolder("model-a"),
+                paths=ReiPaths(Path(tmpdir)),
+            )
+            stdout = io.StringIO()
+
+            exit_code = registry.dispatch("/briefing today", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertIn("日次ブリーフィング", stdout.getvalue())
+
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:
             def invoke(self, payload):

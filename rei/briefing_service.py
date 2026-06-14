@@ -17,6 +17,8 @@ class BriefingService:
     feed_service: Any
     feed_properties: FeedProperties
     interest_update_service: Any | None = None
+    reminder_service: Any | None = None
+    memory_service: Any | None = None
     today_factory: Any | None = None
 
     def today(self) -> DailyBriefing:
@@ -27,12 +29,15 @@ class BriefingService:
         events = list(self.calendar_service.list_events_for_date(target_date))
         open_tasks = list(self.task_service.list_open())
         overdue_tasks = [task for task in open_tasks if task.due_date is not None and task.due_date < target_date]
-        related_documents = self._find_related_documents(events, open_tasks)
+        document_query = _build_document_query(events, open_tasks)
+        related_documents = self._find_related_documents(document_query)
+        related_documents.extend(self._find_related_memories(document_query))
         feed_items = self._list_feed_items(target_date)
         interest_updates = self._list_interest_updates()
+        reminders = self._list_reminders()
 
         if not events and not open_tasks:
-            return self._fallback_briefing(target_date, related_documents, feed_items, interest_updates)
+            return self._fallback_briefing(target_date, related_documents, feed_items, interest_updates, reminders)
 
         context = BriefingContext(
             date=target_date,
@@ -42,6 +47,7 @@ class BriefingService:
             related_documents=related_documents,
             feed_items=feed_items,
             interest_updates=interest_updates,
+            reminders=reminders,
         )
         narration = self.briefing_narrator.narrate(context)
         return DailyBriefing(
@@ -55,9 +61,10 @@ class BriefingService:
             overview=narration.overview,
             caution_points=narration.caution_points,
             next_actions=narration.next_actions,
+            reminders=reminders,
         )
 
-    def _fallback_briefing(self, target_date, related_documents, feed_items, interest_updates) -> DailyBriefing:
+    def _fallback_briefing(self, target_date, related_documents, feed_items, interest_updates, reminders) -> DailyBriefing:
         return DailyBriefing(
             date=target_date,
             events=[],
@@ -69,15 +76,21 @@ class BriefingService:
             overview="今日は予定も未完了タスクもありません。必要なら先回りで準備や整理を進められます。",
             caution_points=["急ぎの対応は見当たりません。"],
             next_actions=["新しく着手するタスクや確認事項を整理する。"],
+            reminders=reminders,
         )
 
-    def _find_related_documents(self, events, open_tasks) -> list[str]:
-        query = _build_document_query(events, open_tasks)
+    def _find_related_documents(self, query: str) -> list[str]:
         if not query:
             return []
         documents = self.vector_store.similarity_search(query, top_k=3)
         formatted = [_format_document(document) for document in documents]
         return list(dict.fromkeys(value for value in formatted if value))
+
+    def _find_related_memories(self, query: str) -> list[str]:
+        if self.memory_service is None or not query:
+            return []
+        memories = self.memory_service.search(query, 3)
+        return [_format_memory(memory) for memory in memories]
 
     def _list_feed_items(self, target_date: date):
         from_ = datetime.combine(target_date - timedelta(days=1), time.min, tzinfo=timezone.utc)
@@ -89,6 +102,11 @@ class BriefingService:
             return []
         updates = self.interest_update_service.list_recent(24)
         return [_format_interest_update(update) for update in updates]
+
+    def _list_reminders(self):
+        if self.reminder_service is None:
+            return []
+        return list(self.reminder_service.list_active())
 
 
 def _build_document_query(events, open_tasks) -> str:
@@ -118,3 +136,7 @@ def _format_interest_update(update) -> str:
     source_urls = list(getattr(update, "source_urls", []) or [])
     url = "" if not source_urls else f" | {source_urls[0]}"
     return f"{getattr(update, 'topic', '')} | {getattr(update, 'summary', '')}{url}"
+
+
+def _format_memory(memory) -> str:
+    return f"memory:{getattr(memory, 'id', '')} | {getattr(memory, 'content', '')}"

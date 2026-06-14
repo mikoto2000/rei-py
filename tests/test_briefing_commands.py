@@ -9,6 +9,7 @@ from rei.briefing_models import DailyBriefing
 from rei.commands import CommandRegistry
 from rei.feed_models import FeedBriefingItem
 from rei.google_calendar import GoogleCalendarEventSummary
+from rei.reminder_models import Reminder, ReminderType
 from rei.task_models import Task, TaskStatus
 
 
@@ -64,6 +65,19 @@ class BriefingCommandTest(unittest.TestCase):
                 overview="午前は顧客定例、午後は提案書更新のフォローが中心です。",
                 caution_points=["会議前に提案資料を確認してください。"],
                 next_actions=["顧客定例の前に論点を3つに絞る。"],
+                reminders=[
+                    Reminder(
+                        id=10,
+                        message="定例会議の準備",
+                        type=ReminderType.AT_TIME,
+                        remind_at=datetime(2026, 3, 27, 8, 30, 0, tzinfo=timezone.utc),
+                        target_at=None,
+                        minutes_before=None,
+                        notified=False,
+                        created_at=datetime(2026, 3, 26, 9, 0, 0, tzinfo=timezone.utc),
+                        notified_at=None,
+                    )
+                ],
             )
         )
         registry = CommandRegistry()
@@ -80,6 +94,7 @@ class BriefingCommandTest(unittest.TestCase):
         self.assertIn("提案書更新", output)
         self.assertIn("docs/proposal.md", output)
         self.assertIn("Spring AI 2.0 M3", output)
+        self.assertIn("定例会議の準備", output)
         self.assertIn("Neovim 開発環境", output)
         self.assertIn("会議前に提案資料を確認してください。", output)
 

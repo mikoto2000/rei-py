@@ -59,6 +59,14 @@ def _print_briefing(briefing, stdout: TextIO) -> None:
         for document in briefing.related_documents:
             print(f"- {document}", file=stdout)
 
+    print("リマインダー:", file=stdout)
+    reminders = getattr(briefing, "reminders", [])
+    if not reminders:
+        print("- リマインダーはありません", file=stdout)
+    else:
+        for reminder in reminders:
+            print(f"- {reminder.id} | {_format_datetime(reminder.remind_at)} | {reminder.message}", file=stdout)
+
     print("新着記事:", file=stdout)
     if not briefing.feed_items:
         print("- 昨日 00:00 以降の新着記事はありませんでした", file=stdout)

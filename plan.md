@@ -158,7 +158,7 @@
 - [x] `TemplateBriefingNarrator` を移植する。
 - [x] `AiBriefingNarrator` を移植する。
 - [x] `/briefing today` を実装する。
-- [ ] Calendar, Task, Reminder, Feed, Vector Document, Memory を briefing に統合する。
+- [x] Calendar, Task, Reminder, Feed, Vector Document, Memory を briefing に統合する。
 - [ ] AI tool: `dailyBriefing` を実装する。
 
 ## Phase 12: URL Fetch と Web Search
