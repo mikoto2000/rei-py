@@ -136,6 +136,7 @@ class CoreTools:
         if git_files is not None:
             return git_files
 
+        # Fallback for non-git directories: list every regular file under the working directory.
         files = [
             self._normalize_relative(path.relative_to(self.working_directory))
             for path in self.working_directory.rglob("*")

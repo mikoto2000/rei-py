@@ -40,6 +40,16 @@ class CoreToolsTest(unittest.TestCase):
             self.assertEqual(["notes/target.txt:2:beta"], tools.grep("beta", "notes"))
             self.assertEqual(["alpha", "beta"], tools.read_text_file("notes/target.txt"))
 
+    def test_list_file_falls_back_to_filesystem_when_not_git_repository(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            (root / "docs").mkdir()
+            (root / "docs" / "a.txt").write_text("a", encoding="utf-8")
+            (root / "docs" / "b.txt").write_text("b", encoding="utf-8")
+            tools = CoreTools(working_directory=root)
+
+            self.assertEqual(["docs/a.txt", "docs/b.txt"], tools.list_file("docs"))
+
     def test_read_pdf_file_extracts_literal_text(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
