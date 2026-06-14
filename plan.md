@@ -123,7 +123,7 @@
 
 - [x] `Reminder` / `ReminderType` を移植する。
 - [x] reminder 用 DB schema を追加する。
-- [ ] `ReminderService` を移植する。
+- [x] `ReminderService` を移植する。
 - [ ] `/reminder add` を実装する。
 - [ ] `/reminder list` を実装する。
 - [ ] `/reminder delete` を実装する。
