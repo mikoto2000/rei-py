@@ -109,7 +109,7 @@
 
 ## Phase 8: Google Calendar / Google API 連携
 
-- [ ] Google OAuth credential / token 保存パスを Java 版と合わせる。
+- [x] Google OAuth credential / token 保存パスを Java 版と合わせる。
 - [ ] Google Calendar API client wrapper を追加する。
 - [ ] `/schedule auth` を実装する。
 - [ ] `/schedule refresh-token` を実装する。

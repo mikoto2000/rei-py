@@ -16,6 +16,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(100, settings.chat_memory_max_messages)
         self.assertEqual("always", settings.chat_memory_initialize_schema)
         self.assertTrue(settings.memory_enabled)
+        self.assertEqual("Rei", settings.google_application_name)
+        self.assertEqual(Path.cwd() / ".rei" / "google-calendar-credentials.json", settings.google_credentials_path)
+        self.assertEqual(Path.cwd() / ".rei" / "google-calendar-tokens", settings.google_tokens_directory)
+        self.assertFalse(settings.google_calendar_enabled)
+        self.assertEqual("primary", settings.google_calendar_default_calendar_id)
+        self.assertEqual("", settings.google_calendar_time_zone)
+        self.assertTrue(settings.google_task_enabled)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -27,6 +34,13 @@ class SettingsTest(unittest.TestCase):
                 "REI_CHAT_MEMORY_MAX_MESSAGES": "12",
                 "REI_CHAT_MEMORY_INITIALIZE_SCHEMA": "never",
                 "REI_MEMORY_ENABLED": "false",
+                "REI_GOOGLE_APPLICATION_NAME": "Custom Rei",
+                "REI_GOOGLE_CREDENTIALS_PATH": "/tmp/credentials.json",
+                "REI_GOOGLE_TOKENS_DIR": "/tmp/tokens",
+                "REI_GOOGLE_CALENDAR_ENABLED": "true",
+                "REI_GOOGLE_CALENDAR_DEFAULT_CALENDAR_ID": "work",
+                "REI_GOOGLE_CALENDAR_TIME_ZONE": "Asia/Tokyo",
+                "REI_GOOGLE_TASK_ENABLED": "false",
             }
         )
 
@@ -37,6 +51,20 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(12, settings.chat_memory_max_messages)
         self.assertEqual("never", settings.chat_memory_initialize_schema)
         self.assertFalse(settings.memory_enabled)
+        self.assertEqual("Custom Rei", settings.google_application_name)
+        self.assertEqual(Path("/tmp/credentials.json"), settings.google_credentials_path)
+        self.assertEqual(Path("/tmp/tokens"), settings.google_tokens_directory)
+        self.assertTrue(settings.google_calendar_enabled)
+        self.assertEqual("work", settings.google_calendar_default_calendar_id)
+        self.assertEqual("Asia/Tokyo", settings.google_calendar_time_zone)
+        self.assertFalse(settings.google_task_enabled)
+
+    def test_google_paths_default_under_working_directory(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = Settings.load(env={}, cwd=Path(tmpdir))
+
+        self.assertEqual(Path(tmpdir) / ".rei" / "google-calendar-credentials.json", settings.google_credentials_path)
+        self.assertEqual(Path(tmpdir) / ".rei" / "google-calendar-tokens", settings.google_tokens_directory)
 
     def test_env_base_url_without_path_is_normalized_for_openai_sdk(self):
         settings = Settings.from_env({"REI_OPENAI_BASE_URL": "http://localhost:11434"})

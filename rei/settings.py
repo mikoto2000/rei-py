@@ -23,6 +23,13 @@ class Settings:
     chat_memory_max_messages: int
     chat_memory_initialize_schema: str
     memory_enabled: bool
+    google_application_name: str = "Rei"
+    google_credentials_path: Path = Path(".rei/google-calendar-credentials.json")
+    google_tokens_directory: Path = Path(".rei/google-calendar-tokens")
+    google_calendar_enabled: bool = False
+    google_calendar_default_calendar_id: str = "primary"
+    google_calendar_time_zone: str = ""
+    google_task_enabled: bool = True
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -35,6 +42,7 @@ class Settings:
         cwd: Path | str | None = None,
     ) -> "Settings":
         source = os.environ if env is None else env
+        working_directory = Path.cwd() if cwd is None else Path(cwd)
         config = load_application_config(cwd=cwd)
         return cls(
             openai_base_url=_normalize_openai_base_url(
@@ -81,6 +89,71 @@ class Settings:
             memory_enabled=_bool_setting(
                 "REI_MEMORY_ENABLED",
                 _env_or_config(source, "REI_MEMORY_ENABLED", config, "rei.memory.enabled"),
+            ),
+            google_application_name=_required_string(
+                "REI_GOOGLE_APPLICATION_NAME",
+                _env_or_config_or_default(
+                    source,
+                    "REI_GOOGLE_APPLICATION_NAME",
+                    config,
+                    "rei.google.application-name",
+                    "Rei",
+                ),
+            ),
+            google_credentials_path=Path(
+                _env_or_config_or_default(
+                    source,
+                    "REI_GOOGLE_CREDENTIALS_PATH",
+                    config,
+                    "rei.google.credentials-path",
+                    str(working_directory / ".rei" / "google-calendar-credentials.json"),
+                )
+            ),
+            google_tokens_directory=Path(
+                _env_or_config_or_default(
+                    source,
+                    "REI_GOOGLE_TOKENS_DIR",
+                    config,
+                    "rei.google.tokens-directory",
+                    str(working_directory / ".rei" / "google-calendar-tokens"),
+                )
+            ),
+            google_calendar_enabled=_bool_setting(
+                "REI_GOOGLE_CALENDAR_ENABLED",
+                _env_or_config_or_default(
+                    source,
+                    "REI_GOOGLE_CALENDAR_ENABLED",
+                    config,
+                    "rei.google.calendar.enabled",
+                    "false",
+                ),
+            ),
+            google_calendar_default_calendar_id=_required_string(
+                "REI_GOOGLE_CALENDAR_DEFAULT_CALENDAR_ID",
+                _env_or_config_or_default(
+                    source,
+                    "REI_GOOGLE_CALENDAR_DEFAULT_CALENDAR_ID",
+                    config,
+                    "rei.google.calendar.default-calendar-id",
+                    "primary",
+                ),
+            ),
+            google_calendar_time_zone=_env_or_config_or_default(
+                source,
+                "REI_GOOGLE_CALENDAR_TIME_ZONE",
+                config,
+                "rei.google.calendar.time-zone",
+                "",
+            ),
+            google_task_enabled=_bool_setting(
+                "REI_GOOGLE_TASK_ENABLED",
+                _env_or_config_or_default(
+                    source,
+                    "REI_GOOGLE_TASK_ENABLED",
+                    config,
+                    "rei.google.task.enabled",
+                    "true",
+                ),
             ),
         )
 
@@ -148,6 +221,19 @@ def _env_or_config(
         return env[env_name]
     value = _get_nested(config, config_path)
     return "" if value is None else str(value)
+
+
+def _env_or_config_or_default(
+    env: Mapping[str, str],
+    env_name: str,
+    config: Mapping[str, Any],
+    config_path: str,
+    default: str,
+) -> str:
+    if env_name in env:
+        return env[env_name]
+    value = _get_nested(config, config_path)
+    return default if value is None else str(value)
 
 
 def _get_nested(config: Mapping[str, Any], dotted_path: str) -> Any:
