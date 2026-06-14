@@ -181,7 +181,7 @@
 ## Phase 13: Vector Document / RAG
 
 - [x] embedding model 設定を追加する。
-- [ ] embedding client wrapper を追加する。
+- [x] embedding client wrapper を追加する。
 - [ ] `OverlappingTokenTextSplitter` を移植する。
 - [ ] SQLite vector store schema を追加する。
 - [ ] cosine similarity 検索を実装する。
