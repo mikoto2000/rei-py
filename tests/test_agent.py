@@ -193,6 +193,39 @@ class AgentTest(unittest.TestCase):
         self.assertIn("reminderCreate", [tool.name for tool in tools])
         self.assertIn("reminderList", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_feed_tools_when_provided(self):
+        class FakeFeedTools:
+            def feed_list(self):
+                pass
+
+            def feed_add(self, url, displayName):
+                pass
+
+            def feed_delete(self, id):
+                pass
+
+            def feed_update(self, id):
+                pass
+
+            def feed_summarize_briefing(self):
+                pass
+
+            def feed_summarize_item(self, itemId):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            feed_tools=FakeFeedTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("feedList", [tool.name for tool in tools])
+        self.assertIn("feedAdd", [tool.name for tool in tools])
+        self.assertIn("feedDelete", [tool.name for tool in tools])
+        self.assertIn("feedUpdate", [tool.name for tool in tools])
+        self.assertIn("feedSummarizeBriefing", [tool.name for tool in tools])
+        self.assertIn("feedSummarizeItem", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}

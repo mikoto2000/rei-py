@@ -149,7 +149,7 @@
 - [x] `/feed item list` を実装する。
 - [x] `/feed item summarize` を実装する。
 - [x] 定期更新ジョブを実装する。
-- [ ] AI tools: `feedList`, `feedAdd`, `feedDelete`, `feedUpdate`, `feedSummarizeBriefing`, `feedSummarizeItem` を実装する。
+- [x] AI tools: `feedList`, `feedAdd`, `feedDelete`, `feedUpdate`, `feedSummarizeBriefing`, `feedSummarizeItem` を実装する。
 
 ## Phase 11: Daily Briefing
 

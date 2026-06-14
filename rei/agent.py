@@ -54,6 +54,15 @@ _REMINDER_TOOL_SPECS = [
     ("reminderList", "未通知のリマインドを一覧します", "reminder_list"),
 ]
 
+_FEED_TOOL_SPECS = [
+    ("feedList", "登録済み RSS/Atom フィード一覧を返します。", "feed_list"),
+    ("feedAdd", "RSS/Atom フィードを登録します。", "feed_add"),
+    ("feedDelete", "登録済み RSS/Atom フィードを削除します。", "feed_delete"),
+    ("feedUpdate", "RSS/Atom フィードを更新します。id が null の場合は全件更新します。", "feed_update"),
+    ("feedSummarizeBriefing", "昨日 00:00 から現在までの新着記事をまとめて要約します。", "feed_summarize_briefing"),
+    ("feedSummarizeItem", "指定した記事 ID の見出し情報だけを使って要約します。", "feed_summarize_item"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -67,6 +76,7 @@ def build_langchain_tools(
     task_tools: Any | None = None,
     google_calendar_tools: Any | None = None,
     reminder_tools: Any | None = None,
+    feed_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -80,6 +90,8 @@ def build_langchain_tools(
         specs.append((google_calendar_tools, _GOOGLE_CALENDAR_TOOL_SPECS))
     if reminder_tools is not None:
         specs.append((reminder_tools, _REMINDER_TOOL_SPECS))
+    if feed_tools is not None:
+        specs.append((feed_tools, _FEED_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -106,6 +118,7 @@ def build_agent_executor(
     task_tools: Any | None = None,
     google_calendar_tools: Any | None = None,
     reminder_tools: Any | None = None,
+    feed_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -126,6 +139,7 @@ def build_agent_executor(
         task_tools=task_tools,
         google_calendar_tools=google_calendar_tools,
         reminder_tools=reminder_tools,
+        feed_tools=feed_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

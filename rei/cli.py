@@ -19,6 +19,7 @@ from rei.feed_fetcher import FeedFetcher
 from rei.feed_models import FeedHttpResponse, FeedProperties
 from rei.feed_service import FeedService
 from rei.feed_summary_service import FeedSummaryService
+from rei.feed_tools import FeedTools
 from rei.feed_update_service import FeedUpdateService
 from rei.google_calendar import GoogleCalendarService
 from rei.google_calendar_tools import GoogleCalendarTools
@@ -77,6 +78,16 @@ def create_agent(
     reminder_service = ReminderService(SqliteConnectionFactory(resolved_paths.reminder_db_path()))
     reminder_service.initialize_schema()
     reminder_tools = ReminderTools(reminder_service)
+    feed_service = FeedService(SqliteConnectionFactory(resolved_paths.feed_db_path()))
+    feed_service.initialize_schema()
+    feed_update_service = FeedUpdateService(feed_service, FeedFetcher(_fetch_feed_http_response))
+    feed_summary_service = FeedSummaryService(
+        feed_service,
+        page_fetcher=DefaultFeedArticlePageFetcher(_DisabledWebPageFetcher()).fetch,
+        summary_generator=_AgentSummaryGeneratorPlaceholder(),
+        feed_properties=FeedProperties(),
+    )
+    feed_tools = FeedTools(feed_service, feed_update_service, feed_summary_service)
     try:
         executor = executor_factory(
             resolved_settings,
@@ -85,6 +96,7 @@ def create_agent(
             task_tools=task_tools,
             google_calendar_tools=google_calendar_tools,
             reminder_tools=reminder_tools,
+            feed_tools=feed_tools,
         )
     except TypeError:
         try:
@@ -115,7 +127,14 @@ def create_agent(
                                 reminder_tools=reminder_tools,
                             )
                         except TypeError:
-                            executor = executor_factory(resolved_settings, system_prompt_loader())
+                            try:
+                                executor = executor_factory(
+                                    resolved_settings,
+                                    system_prompt_loader(),
+                                    feed_tools=feed_tools,
+                                )
+                            except TypeError:
+                                executor = executor_factory(resolved_settings, system_prompt_loader())
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,
@@ -204,6 +223,11 @@ class _AgentSummaryGenerator:
 
     def generate(self, prompt: str) -> str:
         return self.agent.chat(prompt)
+
+
+class _AgentSummaryGeneratorPlaceholder:
+    def generate(self, prompt: str) -> str:
+        return prompt
 
 
 def _fetch_feed_http_response(url: str) -> FeedHttpResponse:
