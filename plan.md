@@ -127,7 +127,7 @@
 - [x] `/reminder add` を実装する。
 - [x] `/reminder list` を実装する。
 - [x] `/reminder delete` を実装する。
-- [ ] `ReminderJob` 相当の scheduler を実装する。
+- [x] `ReminderJob` 相当の scheduler を実装する。
 - [ ] AI tools: `reminderCreate`, `reminderList` を実装する。
 
 ## Phase 10: Feed / RSS / Atom
