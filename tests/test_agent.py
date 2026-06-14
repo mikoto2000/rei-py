@@ -294,6 +294,19 @@ class AgentTest(unittest.TestCase):
         self.assertIn("vectorDocumentDeleteByDocId", [tool.name for tool in tools])
         self.assertIn("vectorDocumentDeleteBySource", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_search_knowledge_tools_when_provided(self):
+        class FakeSearchKnowledgeTools:
+            def search_knowledge(self, query, vectorTopK=None, webTopK=None, threshold=None, source=None):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            search_knowledge_tools=FakeSearchKnowledgeTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("searchKnowledge", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}

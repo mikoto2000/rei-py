@@ -83,6 +83,10 @@ _VECTOR_DOCUMENT_TOOL_SPECS = [
     ("vectorDocumentDeleteBySource", "source に一致する文書群をベクトルストアから削除します。返り値は削除した文書数です。", "vector_document_delete_by_source"),
 ]
 
+_SEARCH_KNOWLEDGE_TOOL_SPECS = [
+    ("searchKnowledge", "必要なときだけ Web 検索とベクトル検索をまとめて実行します。最新情報、出典確認、ローカル文書確認が必要な場合に使います。", "search_knowledge"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -101,6 +105,7 @@ def build_langchain_tools(
     url_fetch_tools: Any | None = None,
     web_search_tools: Any | None = None,
     vector_document_tools: Any | None = None,
+    search_knowledge_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -124,6 +129,8 @@ def build_langchain_tools(
         specs.append((web_search_tools, _WEB_SEARCH_TOOL_SPECS))
     if vector_document_tools is not None:
         specs.append((vector_document_tools, _VECTOR_DOCUMENT_TOOL_SPECS))
+    if search_knowledge_tools is not None:
+        specs.append((search_knowledge_tools, _SEARCH_KNOWLEDGE_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -155,6 +162,7 @@ def build_agent_executor(
     url_fetch_tools: Any | None = None,
     web_search_tools: Any | None = None,
     vector_document_tools: Any | None = None,
+    search_knowledge_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -180,6 +188,7 @@ def build_agent_executor(
         url_fetch_tools=url_fetch_tools,
         web_search_tools=web_search_tools,
         vector_document_tools=vector_document_tools,
+        search_knowledge_tools=search_knowledge_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

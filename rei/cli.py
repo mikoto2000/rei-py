@@ -44,6 +44,7 @@ from rei.schedule_commands import register_schedule_commands
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
 from rei.search_commands import register_search_commands
+from rei.search_knowledge import SearchKnowledgeService, SearchKnowledgeTools
 from rei.task_commands import register_task_commands
 from rei.task_service import TaskService
 from rei.task_tools import TaskTools
@@ -125,7 +126,15 @@ def create_agent(
         )
     )
     url_fetch_tools = UrlContentFetchTools(UrlContentFetchService(UrlValidator()))
-    web_search_tools = WebSearchTools(WebSearchService(WebSearchProperties()))
+    web_search_properties = WebSearchProperties()
+    web_search_service = WebSearchService(web_search_properties)
+    web_search_orchestrator = WebSearchOrchestrator(
+        web_search_service,
+        WebPageFetcher(web_search_properties, WebPageExtractor()),
+        WebSearchQueryPlanner(),
+        WebSearchAggregator(),
+    )
+    web_search_tools = WebSearchTools(web_search_service)
     vector_store = SqliteVectorStore(SqliteConnectionFactory(resolved_paths.vector_store_db_path()))
     vector_service = VectorDocumentService(
         vector_store,
@@ -134,6 +143,7 @@ def create_agent(
     )
     vector_service.initialize_schema()
     vector_document_tools = VectorDocumentTools(vector_service)
+    search_knowledge_tools = SearchKnowledgeTools(SearchKnowledgeService(vector_service, web_search_orchestrator))
     system_prompt = system_prompt_loader()
     executor_kwargs_candidates = [
         {
@@ -146,6 +156,7 @@ def create_agent(
             "url_fetch_tools": url_fetch_tools,
             "web_search_tools": web_search_tools,
             "vector_document_tools": vector_document_tools,
+            "search_knowledge_tools": search_knowledge_tools,
         },
         {"memory_tools": memory_tools, "task_tools": task_tools},
         {"memory_tools": memory_tools},
@@ -157,6 +168,7 @@ def create_agent(
         {"url_fetch_tools": url_fetch_tools},
         {"web_search_tools": web_search_tools},
         {"vector_document_tools": vector_document_tools},
+        {"search_knowledge_tools": search_knowledge_tools},
         {},
     ]
     for executor_kwargs in executor_kwargs_candidates:

@@ -206,11 +206,11 @@
 
 ## Phase 15: Search Knowledge
 
-- [ ] `SearchKnowledgeService` を移植する。
-- [ ] vector search と web search の集約を実装する。
+- [x] `SearchKnowledgeService` を移植する。
+- [x] vector search と web search の集約を実装する。
 - [ ] `/search QUERY` を Java 版と同等の表示にする。
 - [ ] search cancellation を実装する。
-- [ ] AI tool: `searchKnowledge` を実装する。
+- [x] AI tool: `searchKnowledge` を実装する。
 
 ## Phase 16: Sound Notification
 
