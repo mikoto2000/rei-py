@@ -114,11 +114,22 @@ def main(
         return 1
     if not args.prompt:
         settings = Settings.from_env()
+        paths = ReiPaths()
         model_holder = ModelHolder(settings.chat_model)
+        memory_consolidator = None
+        if settings.memory_enabled:
+            conversation_repository = ConversationHistoryRepository(SqliteConnectionFactory(paths.memory_db_path()))
+            if settings.chat_memory_initialize_schema == "always":
+                conversation_repository.initialize_schema()
+            memory_consolidator = MemoryConsolidatorService(
+                llm_client=getattr(agent, "chat", lambda prompt: ""),
+                conversation_history_repository=conversation_repository,
+            )
         shell = shell_factory(
             agent=agent,
             model_name=model_name or model_holder.get,
-            command_registry=create_command_registry(agent, model_holder, settings=settings),
+            command_registry=create_command_registry(agent, model_holder, settings=settings, paths=paths),
+            memory_consolidator=memory_consolidator,
         )
         return shell.run(stdout=stdout, stderr=stderr)
 

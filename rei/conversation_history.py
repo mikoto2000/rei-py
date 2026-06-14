@@ -69,6 +69,11 @@ class ConversationHistoryRepository:
             for row in reversed(rows)
         ]
 
+    def count_messages(self) -> int:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute("SELECT COUNT(*) FROM SPRING_AI_CHAT_MEMORY").fetchone()
+        return int(row[0])
+
     def _append_message(self, conversation_id: str, content: str, message_type: str, timestamp_ms: int) -> None:
         with self.connection_factory.transaction() as connection:
             connection.execute(

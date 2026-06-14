@@ -58,6 +58,15 @@ class ConversationHistoryRepositoryTest(unittest.TestCase):
             history,
         )
 
+    def test_count_messages_returns_chat_memory_rows(self):
+        with temporary_sqlite_database() as database:
+            repository = ConversationHistoryRepository(database.factory)
+            repository.initialize_schema()
+            repository.append_user_message("c1", "hello", timestamp_ms=1000)
+            repository.append_assistant_message("c1", "answer", timestamp_ms=1001)
+
+            self.assertEqual(2, repository.count_messages())
+
 
 if __name__ == "__main__":
     unittest.main()

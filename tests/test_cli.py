@@ -37,10 +37,11 @@ class CliTest(unittest.TestCase):
             pass
 
         class FakeShell:
-            def __init__(self, agent, model_name, command_registry=None):
+            def __init__(self, agent, model_name, command_registry=None, memory_consolidator=None):
                 created["agent"] = agent
                 created["model_name"] = model_name
                 created["command_registry"] = command_registry
+                created["memory_consolidator"] = memory_consolidator
 
             def run(self, stdout, stderr):
                 created["ran"] = True
@@ -60,6 +61,7 @@ class CliTest(unittest.TestCase):
         self.assertTrue(created["ran"])
         self.assertEqual("test-model", created["model_name"])
         self.assertIsNotNone(created["command_registry"])
+        self.assertIsNotNone(created["memory_consolidator"])
 
     def test_create_command_registry_registers_chat_and_model_commands(self):
         class FakeAgent:

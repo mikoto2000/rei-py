@@ -78,6 +78,15 @@ class MemoryConsolidatorService:
         used_percent = int((context_length * 100.0) / context_limit)
         return used_percent >= self.auto_trigger_context_percent
 
+    def should_suggest_consolidation_now(self) -> bool:
+        if self.conversation_history_repository is None:
+            return False
+        return self.should_suggest_consolidation(
+            self.conversation_history_repository.count_messages(),
+            0,
+            0,
+        )
+
     def select_prompt_memories(self, memories: list[Memory] | None) -> list[Memory]:
         if not memories:
             return []

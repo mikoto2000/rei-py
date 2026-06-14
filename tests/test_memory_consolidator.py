@@ -32,6 +32,18 @@ class MemoryConsolidatorServiceTest(unittest.TestCase):
         self.assertFalse(service.should_suggest_consolidation(19, 0, 0))
         self.assertTrue(service.should_suggest_consolidation(1, 80, 100))
 
+    def test_should_suggest_consolidation_now_uses_repository_message_count(self):
+        class Repository:
+            def count_messages(self):
+                return 20
+
+        service = MemoryConsolidatorService(
+            conversation_history_repository=Repository(),
+            auto_trigger_message_threshold=20,
+        )
+
+        self.assertTrue(service.should_suggest_consolidation_now())
+
     def test_select_prompt_memories_uses_active_high_confidence_limit(self):
         service = MemoryConsolidatorService(search_max_injected=2)
 

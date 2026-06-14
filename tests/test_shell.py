@@ -31,6 +31,14 @@ def make_shell(**kwargs):
     return Shell(**defaults)
 
 
+class FakeMemoryConsolidator:
+    def __init__(self, should_suggest):
+        self.should_suggest = should_suggest
+
+    def should_suggest_consolidation_now(self):
+        return self.should_suggest
+
+
 class ShellTest(unittest.TestCase):
     def test_normal_input_is_sent_to_chat_until_exit(self):
         agent = FakeAgent()
@@ -97,6 +105,24 @@ class ShellTest(unittest.TestCase):
         shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
 
         self.assertEqual(["コマンド実行が完了しました"], calls)
+
+    def test_chat_prints_memory_consolidation_suggestion_when_auto_triggered(self):
+        shell = make_shell(memory_consolidator=FakeMemoryConsolidator(True))
+        inputs = iter(["hello", "/exit"])
+        stdout = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        self.assertIn("/memory consolidate", stdout.getvalue())
+
+    def test_chat_does_not_print_memory_suggestion_when_not_triggered(self):
+        shell = make_shell(memory_consolidator=FakeMemoryConsolidator(False))
+        inputs = iter(["hello", "/exit"])
+        stdout = io.StringIO()
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=stdout)
+
+        self.assertNotIn("[memory]", stdout.getvalue())
 
     def test_chat_completion_notifier_is_not_called_after_failed_chat(self):
         class FailingAgent:
