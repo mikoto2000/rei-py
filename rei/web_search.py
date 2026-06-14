@@ -106,6 +106,14 @@ class WebSearchService:
         return providers
 
 
+@dataclass(frozen=True)
+class WebSearchTools:
+    web_search_service: WebSearchService
+
+    def web_search(self, query: str, limit: int | None = None):
+        return self.web_search_service.search(query, limit)
+
+
 class DuckDuckGoHtmlProvider:
     def __init__(self, http_client=None):
         self.http_client = http_client or _UrlopenHttpClient()

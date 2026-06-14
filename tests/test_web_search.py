@@ -16,6 +16,7 @@ from rei.web_search import (
     WebSearchQueryPlanner,
     WebSearchResult,
     WebSearchService,
+    WebSearchTools,
 )
 
 
@@ -499,6 +500,16 @@ class WebSearchServiceTest(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "No web search providers are configured."):
             service.configured_providers()
+
+
+class WebSearchToolsTest(unittest.TestCase):
+    def test_web_search_delegates_to_service(self):
+        result = WebSearchResult("Title", "https://example.com", "Snippet", None)
+        service = FakeWebSearchService({"spring ai": [result]})
+        tools = WebSearchTools(service)
+
+        self.assertEqual([result], tools.web_search("spring ai", 3))
+        self.assertEqual([("spring ai", 3)], service.calls)
 
 
 if __name__ == "__main__":

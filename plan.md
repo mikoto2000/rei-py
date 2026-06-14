@@ -175,7 +175,7 @@
 - [x] `WebSearchQueryPlanner` を移植する。
 - [x] `WebSearchOrchestrator` を移植する。
 - [ ] `/search` コマンドを実装する。
-- [ ] AI tool: `webSearch` を実装する。
+- [x] AI tool: `webSearch` を実装する。
 - [ ] Web search disabled / missing API key のエラーを Java 版に合わせる。
 
 ## Phase 13: Vector Document / RAG

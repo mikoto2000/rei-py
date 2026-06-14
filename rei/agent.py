@@ -71,6 +71,10 @@ _URL_FETCH_TOOL_SPECS = [
     ("fetchUrlContent", "指定した URL の内容を読み込みます。http/https のみ対応します。", "fetch_url_content"),
 ]
 
+_WEB_SEARCH_TOOL_SPECS = [
+    ("webSearch", "Web 検索を実行します。query と任意の limit を指定できます。", "web_search"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -87,6 +91,7 @@ def build_langchain_tools(
     feed_tools: Any | None = None,
     briefing_tools: Any | None = None,
     url_fetch_tools: Any | None = None,
+    web_search_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -106,6 +111,8 @@ def build_langchain_tools(
         specs.append((briefing_tools, _BRIEFING_TOOL_SPECS))
     if url_fetch_tools is not None:
         specs.append((url_fetch_tools, _URL_FETCH_TOOL_SPECS))
+    if web_search_tools is not None:
+        specs.append((web_search_tools, _WEB_SEARCH_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -135,6 +142,7 @@ def build_agent_executor(
     feed_tools: Any | None = None,
     briefing_tools: Any | None = None,
     url_fetch_tools: Any | None = None,
+    web_search_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -158,6 +166,7 @@ def build_agent_executor(
         feed_tools=feed_tools,
         briefing_tools=briefing_tools,
         url_fetch_tools=url_fetch_tools,
+        web_search_tools=web_search_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

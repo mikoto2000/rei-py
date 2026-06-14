@@ -252,6 +252,19 @@ class AgentTest(unittest.TestCase):
 
         self.assertIn("fetchUrlContent", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_web_search_tools_when_provided(self):
+        class FakeWebSearchTools:
+            def web_search(self, query, limit=None):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            web_search_tools=FakeWebSearchTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("webSearch", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}
