@@ -169,8 +169,8 @@
 - [x] Web search provider interface を追加する。
 - [x] DuckDuckGo HTML provider を移植する。
 - [x] Brave Search provider を移植する。
-- [ ] `WebPageFetcher` を移植する。
-- [ ] `WebPageExtractor` を移植する。
+- [x] `WebPageFetcher` を移植する。
+- [x] `WebPageExtractor` を移植する。
 - [ ] `WebSearchAggregator` を移植する。
 - [ ] `WebSearchQueryPlanner` を移植する。
 - [ ] `WebSearchOrchestrator` を移植する。

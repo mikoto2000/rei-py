@@ -17,6 +17,15 @@ class WebSearchResult:
 
 
 @dataclass(frozen=True)
+class WebSearchPage:
+    title: str
+    url: str
+    snippet: str
+    published_at: str | None
+    content: str
+
+
+@dataclass(frozen=True)
 class ProviderProperties:
     name: str
     base_url: str
@@ -118,6 +127,45 @@ class BraveSearchProvider:
         return parsed
 
 
+class WebPageExtractor:
+    MAX_CONTENT_LENGTH = 2000
+
+    def extract(self, result: WebSearchResult, html: str) -> WebSearchPage:
+        parser = _ReadableHtmlParser()
+        parser.feed(html or "")
+        title = parser.title.strip() or result.title
+        published_at = _first_non_blank(
+            parser.meta.get("article:published_time"),
+            parser.meta.get("article:modified_time"),
+            parser.meta.get("og:updated_time"),
+            parser.time_datetime,
+            result.published_at,
+        )
+        content = _squash_text(" ".join(parser.body_text))
+        if not content:
+            content = _squash_text(result.snippet)
+        if len(content) > self.MAX_CONTENT_LENGTH:
+            content = content[: self.MAX_CONTENT_LENGTH]
+        return WebSearchPage(title, result.url, result.snippet, published_at, content)
+
+
+class WebPageFetcher:
+    def __init__(self, properties: WebSearchProperties, extractor: WebPageExtractor, http_client=None):
+        self.properties = properties
+        self.extractor = extractor
+        self.http_client = http_client or _UrlopenHttpClient()
+
+    def fetch(self, result: WebSearchResult) -> WebSearchPage:
+        response = self.http_client.get(
+            result.url,
+            timeout=self.properties.timeout_seconds,
+            headers={"Accept": "text/html,application/xhtml+xml"},
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"Web page fetch failed with status {response.status_code}: {result.url}")
+        return self.extractor.extract(result, response.text)
+
+
 @dataclass
 class _DuckDuckGoParsedResult:
     title: str = ""
@@ -192,6 +240,62 @@ def _extract_duckduckgo_target_url(href: str | None) -> str:
 
 def _squash_text(value: str) -> str:
     return " ".join(value.split())
+
+
+class _ReadableHtmlParser(HTMLParser):
+    _IGNORED_TAGS = {"script", "style", "noscript", "header", "footer", "nav", "aside", "form"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self.meta: dict[str, str] = {}
+        self.time_datetime: str | None = None
+        self.body_text: list[str] = []
+        self._tag_stack: list[str] = []
+        self._capture_title = False
+        self._in_body = False
+        self._ignore_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs_dict = dict(attrs)
+        self._tag_stack.append(tag)
+        if tag in self._IGNORED_TAGS:
+            self._ignore_depth += 1
+        if tag == "title":
+            self._capture_title = True
+        if tag == "body":
+            self._in_body = True
+        if tag == "meta":
+            key = attrs_dict.get("property") or attrs_dict.get("name")
+            content = attrs_dict.get("content")
+            if key and content and key not in self.meta:
+                self.meta[key] = content
+        if tag == "time" and attrs_dict.get("datetime") and self.time_datetime is None:
+            self.time_datetime = attrs_dict["datetime"].strip() or None
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._capture_title = False
+        if tag == "body":
+            self._in_body = False
+        if tag in self._IGNORED_TAGS and self._ignore_depth > 0:
+            self._ignore_depth -= 1
+        if self._tag_stack:
+            self._tag_stack.pop()
+
+    def handle_data(self, data):
+        if self._capture_title:
+            self.title += data
+            return
+        if self._in_body and self._ignore_depth == 0:
+            self.body_text.append(data)
+
+
+def _first_non_blank(*values: str | None) -> str | None:
+    for value in values:
+        if value is not None and value.strip():
+            return value
+    return None
 
 
 @dataclass(frozen=True)

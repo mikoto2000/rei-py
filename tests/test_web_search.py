@@ -2,7 +2,16 @@ from __future__ import annotations
 
 import unittest
 
-from rei.web_search import BraveSearchProvider, DuckDuckGoHtmlProvider, ProviderProperties, WebSearchProperties, WebSearchResult
+from rei.web_search import (
+    BraveSearchProvider,
+    DuckDuckGoHtmlProvider,
+    ProviderProperties,
+    WebPageFetcher,
+    WebPageExtractor,
+    WebSearchPage,
+    WebSearchProperties,
+    WebSearchResult,
+)
 
 
 class WebSearchModelTest(unittest.TestCase):
@@ -198,6 +207,74 @@ class BraveSearchProviderTest(unittest.TestCase):
         )
 
         self.assertEqual(["https://example.com/1"], [result.url for result in results])
+
+
+class WebPageExtractorTest(unittest.TestCase):
+    def test_extract_builds_readable_page_content_from_html(self):
+        extractor = WebPageExtractor()
+        result = WebSearchResult("Fallback title", "https://example.com/article", "Fallback snippet", None)
+
+        page = extractor.extract(
+            result,
+            """
+            <html>
+              <head>
+                <title>Spring AI Guide</title>
+                <meta property="article:published_time" content="2026-04-01" />
+              </head>
+              <body>
+                <nav>menu</nav>
+                <article>
+                  <h1>Spring AI Guide</h1>
+                  <p>Spring AI supports tool calling.</p>
+                  <p>It also supports vector stores.</p>
+                </article>
+                <script>console.log('ignore');</script>
+              </body>
+            </html>
+            """,
+        )
+
+        self.assertEqual("Spring AI Guide", page.title)
+        self.assertEqual("2026-04-01", page.published_at)
+        self.assertIn("Spring AI supports tool calling.", page.content)
+        self.assertIn("It also supports vector stores.", page.content)
+        self.assertNotIn("menu", page.content)
+        self.assertNotIn("ignore", page.content)
+
+    def test_extract_falls_back_to_result_values(self):
+        page = WebPageExtractor().extract(
+            WebSearchResult("Fallback title", "https://example.com/article", "Fallback snippet", "2026-04-02"),
+            "<html><body></body></html>",
+        )
+
+        self.assertEqual(WebSearchPage("Fallback title", "https://example.com/article", "Fallback snippet", "2026-04-02", "Fallback snippet"), page)
+
+
+class WebPageFetcherTest(unittest.TestCase):
+    def test_fetch_gets_page_and_extracts_content(self):
+        http_client = FakeWebSearchHttpClient(
+            FakeWebSearchHttpResponse(200, "<html><head><title>Fetched</title></head><body>Fetched body</body></html>")
+        )
+        fetcher = WebPageFetcher(WebSearchProperties(timeout_seconds=7), WebPageExtractor(), http_client=http_client)
+
+        page = fetcher.fetch(WebSearchResult("Fallback", "https://example.com/page", "snippet", None))
+
+        self.assertEqual("https://example.com/page", http_client.requests[0][0])
+        self.assertEqual(7, http_client.requests[0][1])
+        self.assertEqual({"Accept": "text/html,application/xhtml+xml"}, http_client.requests[0][2])
+        self.assertEqual("Fetched", page.title)
+        self.assertEqual("Fetched body", page.content)
+
+    def test_fetch_raises_on_http_error(self):
+        fetcher = WebPageFetcher(
+            WebSearchProperties(timeout_seconds=7),
+            WebPageExtractor(),
+            http_client=FakeWebSearchHttpClient(FakeWebSearchHttpResponse(404, "not found")),
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "Web page fetch failed with status 404: https://example.com/page"):
+            fetcher.fetch(WebSearchResult("Fallback", "https://example.com/page", "snippet", None))
 
 
 if __name__ == "__main__":
