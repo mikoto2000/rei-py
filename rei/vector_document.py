@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -43,6 +43,8 @@ class VectorDocumentSearchResult:
     chunk_index: int
     score: float
     snippet: str
+    chunk_id: str = field(default="", compare=False)
+    metadata: dict[str, Any] | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -139,7 +141,7 @@ class SqliteVectorStore:
         query_embedding = _normalize_embedding(embedding_client.embed_text(query))
         query_terms = _query_terms(query)
         params: list[Any] = []
-        sql = "SELECT doc_id, source, chunk_index, chunk_text, embedding_json FROM vector_document_chunks"
+        sql = "SELECT doc_id, source, chunk_index, chunk_text, embedding_json, chunk_id, metadata_json FROM vector_document_chunks"
         if source is not None:
             sql += " WHERE source = ?"
             params.append(source)
@@ -159,6 +161,8 @@ class SqliteVectorStore:
                     chunk_index=int(row[2]),
                     score=score,
                     snippet=row[3],
+                    chunk_id=row[5],
+                    metadata=json.loads(row[6]),
                 )
             )
         return sorted(results, key=lambda result: (-result.score, result.doc_id, result.chunk_index))[: max(1, top_k)]

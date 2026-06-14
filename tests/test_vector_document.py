@@ -152,6 +152,30 @@ class SqliteVectorStoreSearchTest(unittest.TestCase):
         self.assertEqual([1, 0], [result.chunk_index for result in results])
         self.assertGreater(results[0].score, results[1].score)
 
+    def test_search_returns_chunk_id_and_metadata(self):
+        with temporary_sqlite_database() as database:
+            store = SqliteVectorStore(database.factory)
+            store.initialize_schema()
+            store.replace_document_chunks(
+                doc_id="doc-1",
+                source="/tmp/docs/spec.md",
+                ingested_at="2026-03-28T00:00:00Z",
+                chunks=[("doc-1-0", 0, "alpha content", [1.0, 0.0])],
+            )
+
+            result = store.search("alpha", FakeEmbeddingClient({"alpha": [1.0, 0.0]}), top_k=1)[0]
+
+        self.assertEqual("doc-1-0", result.chunk_id)
+        self.assertEqual(
+            {
+                "docId": "doc-1",
+                "source": "/tmp/docs/spec.md",
+                "chunkIndex": 0,
+                "ingestedAt": "2026-03-28T00:00:00Z",
+            },
+            result.metadata,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
