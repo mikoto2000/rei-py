@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import argparse
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, TextIO
 
 from rei.commands import CommandRegistry
@@ -21,6 +23,8 @@ class _TaskCommand:
         subcommand = args[0]
         if subcommand == "auth":
             return self._auth(stdout)
+        if subcommand == "add":
+            return self._add(args[1:], stdout, stderr)
         print(f"[error] unknown task command: {subcommand}", file=stderr)
         return 2
 
@@ -28,3 +32,53 @@ class _TaskCommand:
         self.task_service.authorize()
         print("Google Tasks の認可が完了しました", file=stdout)
         return 0
+
+    def _add(self, args: list[str], stdout: TextIO, stderr: TextIO) -> int:
+        parser = _TaskArgumentParser(prog="/task add", stderr=stderr, add_help=False)
+        parser.add_argument("--due", dest="due_date", type=_parse_date)
+        parser.add_argument("--priority", type=int, default=3)
+        parser.add_argument("--tag", action="append", default=[])
+        parser.add_argument("title_parts", nargs="+")
+        try:
+            parsed = parser.parse_args(args)
+        except SystemExit as error:
+            return int(error.code)
+        tags = _parse_tags(parsed.tag)
+        try:
+            created = self.task_service.add(" ".join(parsed.title_parts), parsed.due_date, parsed.priority, tags)
+            print(f"追加: {created.id} | {created.title}", file=stdout)
+        except RuntimeError as error:
+            print(f"[error] {_user_facing_message(error, 'Google Tasks へのタスク追加に失敗しました')}", file=stdout)
+        return 0
+
+
+class _TaskArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, stderr: TextIO, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._stderr = stderr
+
+    def _print_message(self, message, file=None):
+        super()._print_message(message, self._stderr)
+
+
+def _parse_date(value: str) -> date:
+    return date.fromisoformat(value)
+
+
+def _parse_tags(values: list[str]) -> list[str]:
+    tags: list[str] = []
+    for value in values:
+        tags.extend(tag for tag in value.split(",") if tag)
+    return tags
+
+
+def _user_facing_message(error: BaseException, fallback: str) -> str:
+    root = error
+    while root.__cause__ is not None:
+        root = root.__cause__
+    message = str(root) or str(error)
+    if not message:
+        return fallback
+    if message == fallback or message.startswith(fallback + ":"):
+        return message
+    return f"{fallback}: {message}"
