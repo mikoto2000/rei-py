@@ -75,6 +75,14 @@ _WEB_SEARCH_TOOL_SPECS = [
     ("webSearch", "Web 検索を実行します。query と任意の limit を指定できます。", "web_search"),
 ]
 
+_VECTOR_DOCUMENT_TOOL_SPECS = [
+    ("vectorDocumentAdd", "ファイル群をベクトルストアに追加または再登録します。引数はファイルパスの一覧です。", "vector_document_add"),
+    ("vectorDocumentSearch", "ベクトルストアに登録済みの文書を類似検索します。query は必須です。topK, threshold, source は必要な場合だけ指定できます。", "vector_document_search"),
+    ("vectorDocumentList", "ベクトルストアに登録済みの文書一覧を返します。", "vector_document_list"),
+    ("vectorDocumentDeleteByDocId", "docId を指定してベクトルストアから文書を削除します。削除できた場合は true を返します。", "vector_document_delete_by_doc_id"),
+    ("vectorDocumentDeleteBySource", "source に一致する文書群をベクトルストアから削除します。返り値は削除した文書数です。", "vector_document_delete_by_source"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -92,6 +100,7 @@ def build_langchain_tools(
     briefing_tools: Any | None = None,
     url_fetch_tools: Any | None = None,
     web_search_tools: Any | None = None,
+    vector_document_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -113,6 +122,8 @@ def build_langchain_tools(
         specs.append((url_fetch_tools, _URL_FETCH_TOOL_SPECS))
     if web_search_tools is not None:
         specs.append((web_search_tools, _WEB_SEARCH_TOOL_SPECS))
+    if vector_document_tools is not None:
+        specs.append((vector_document_tools, _VECTOR_DOCUMENT_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -143,6 +154,7 @@ def build_agent_executor(
     briefing_tools: Any | None = None,
     url_fetch_tools: Any | None = None,
     web_search_tools: Any | None = None,
+    vector_document_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -167,6 +179,7 @@ def build_agent_executor(
         briefing_tools=briefing_tools,
         url_fetch_tools=url_fetch_tools,
         web_search_tools=web_search_tools,
+        vector_document_tools=vector_document_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

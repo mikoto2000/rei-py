@@ -265,6 +265,35 @@ class AgentTest(unittest.TestCase):
 
         self.assertIn("webSearch", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_vector_document_tools_when_provided(self):
+        class FakeVectorDocumentTools:
+            def vector_document_add(self, sources):
+                pass
+
+            def vector_document_search(self, query, topK=None, threshold=None, source=None):
+                pass
+
+            def vector_document_list(self):
+                pass
+
+            def vector_document_delete_by_doc_id(self, docId):
+                pass
+
+            def vector_document_delete_by_source(self, source):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            vector_document_tools=FakeVectorDocumentTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("vectorDocumentAdd", [tool.name for tool in tools])
+        self.assertIn("vectorDocumentSearch", [tool.name for tool in tools])
+        self.assertIn("vectorDocumentList", [tool.name for tool in tools])
+        self.assertIn("vectorDocumentDeleteByDocId", [tool.name for tool in tools])
+        self.assertIn("vectorDocumentDeleteBySource", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}

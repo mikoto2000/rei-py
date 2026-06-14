@@ -48,6 +48,7 @@ from rei.task_commands import register_task_commands
 from rei.task_service import TaskService
 from rei.task_tools import TaskTools
 from rei.url_fetch import UrlContentFetchService, UrlContentFetchTools, UrlValidator
+from rei.vector_document_tools import VectorDocumentTools
 from rei.web_search import (
     WebPageFetcher,
     WebPageExtractor,
@@ -125,77 +126,47 @@ def create_agent(
     )
     url_fetch_tools = UrlContentFetchTools(UrlContentFetchService(UrlValidator()))
     web_search_tools = WebSearchTools(WebSearchService(WebSearchProperties()))
-    try:
-        executor = executor_factory(
-            resolved_settings,
-            system_prompt_loader(),
-            memory_tools=memory_tools,
-            task_tools=task_tools,
-            google_calendar_tools=google_calendar_tools,
-            reminder_tools=reminder_tools,
-            feed_tools=feed_tools,
-            briefing_tools=briefing_tools,
-            url_fetch_tools=url_fetch_tools,
-            web_search_tools=web_search_tools,
-        )
-    except TypeError:
+    vector_store = SqliteVectorStore(SqliteConnectionFactory(resolved_paths.vector_store_db_path()))
+    vector_service = VectorDocumentService(
+        vector_store,
+        OpenAiEmbeddingClient(resolved_settings),
+        splitter=OverlappingTokenTextSplitter(500, 50),
+    )
+    vector_service.initialize_schema()
+    vector_document_tools = VectorDocumentTools(vector_service)
+    system_prompt = system_prompt_loader()
+    executor_kwargs_candidates = [
+        {
+            "memory_tools": memory_tools,
+            "task_tools": task_tools,
+            "google_calendar_tools": google_calendar_tools,
+            "reminder_tools": reminder_tools,
+            "feed_tools": feed_tools,
+            "briefing_tools": briefing_tools,
+            "url_fetch_tools": url_fetch_tools,
+            "web_search_tools": web_search_tools,
+            "vector_document_tools": vector_document_tools,
+        },
+        {"memory_tools": memory_tools, "task_tools": task_tools},
+        {"memory_tools": memory_tools},
+        {"task_tools": task_tools},
+        {"google_calendar_tools": google_calendar_tools},
+        {"reminder_tools": reminder_tools},
+        {"feed_tools": feed_tools},
+        {"briefing_tools": briefing_tools},
+        {"url_fetch_tools": url_fetch_tools},
+        {"web_search_tools": web_search_tools},
+        {"vector_document_tools": vector_document_tools},
+        {},
+    ]
+    for executor_kwargs in executor_kwargs_candidates:
         try:
-            executor = executor_factory(
-                resolved_settings,
-                system_prompt_loader(),
-                memory_tools=memory_tools,
-                task_tools=task_tools,
-            )
+            executor = executor_factory(resolved_settings, system_prompt, **executor_kwargs)
+            break
         except TypeError:
-            try:
-                executor = executor_factory(resolved_settings, system_prompt_loader(), memory_tools=memory_tools)
-            except TypeError:
-                try:
-                    executor = executor_factory(resolved_settings, system_prompt_loader(), task_tools=task_tools)
-                except TypeError:
-                    try:
-                        executor = executor_factory(
-                            resolved_settings,
-                            system_prompt_loader(),
-                            google_calendar_tools=google_calendar_tools,
-                        )
-                    except TypeError:
-                        try:
-                            executor = executor_factory(
-                                resolved_settings,
-                                system_prompt_loader(),
-                                reminder_tools=reminder_tools,
-                            )
-                        except TypeError:
-                            try:
-                                executor = executor_factory(
-                                    resolved_settings,
-                                    system_prompt_loader(),
-                                    feed_tools=feed_tools,
-                                )
-                            except TypeError:
-                                try:
-                                    executor = executor_factory(
-                                        resolved_settings,
-                                        system_prompt_loader(),
-                                        briefing_tools=briefing_tools,
-                                    )
-                                except TypeError:
-                                    try:
-                                        executor = executor_factory(
-                                            resolved_settings,
-                                            system_prompt_loader(),
-                                            url_fetch_tools=url_fetch_tools,
-                                        )
-                                    except TypeError:
-                                        try:
-                                            executor = executor_factory(
-                                                resolved_settings,
-                                                system_prompt_loader(),
-                                                web_search_tools=web_search_tools,
-                                            )
-                                        except TypeError:
-                                            executor = executor_factory(resolved_settings, system_prompt_loader())
+            continue
+    else:
+        executor = executor_factory(resolved_settings, system_prompt)
     return ReiAgent(
         executor=executor,
         max_messages=resolved_settings.chat_memory_max_messages,

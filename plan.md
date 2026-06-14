@@ -192,7 +192,7 @@
 - [x] `/embed list` を実装する。
 - [x] `/embed delete` を実装する。
 - [x] Async embedding job と終了確認を実装する。
-- [ ] AI tools: `vectorDocumentAdd`, `vectorDocumentSearch`, `vectorDocumentList`, `vectorDocumentDeleteByDocId`, `vectorDocumentDeleteBySource` を実装する。
+- [x] AI tools: `vectorDocumentAdd`, `vectorDocumentSearch`, `vectorDocumentList`, `vectorDocumentDeleteByDocId`, `vectorDocumentDeleteBySource` を実装する。
 - [ ] chat / search / briefing へ RAG 結果を統合する。
 
 ## Phase 14: sqlite-vec 対応
