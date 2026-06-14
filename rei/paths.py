@@ -17,6 +17,9 @@ class ReiPaths:
     def reminder_db_path(self) -> Path:
         return self._dot_rei() / "reminder.db"
 
+    def feed_db_path(self) -> Path:
+        return self._dot_rei() / "feed.db"
+
     def memory_consolidation_db_path(self) -> Path:
         return self._dot_rei() / "memory-consolidation.db"
 

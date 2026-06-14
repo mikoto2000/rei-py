@@ -161,6 +161,24 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual("未通知のリマインドはありません\n", stdout.getvalue())
 
+    def test_create_command_registry_registers_feed_command(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            registry = create_command_registry(
+                FakeAgent(),
+                ModelHolder("model-a"),
+                paths=ReiPaths(Path(tmpdir)),
+            )
+            stdout = io.StringIO()
+
+            exit_code = registry.dispatch("/feed list", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("登録済みフィードはありません\n", stdout.getvalue())
+
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:
             def invoke(self, payload):

@@ -13,6 +13,7 @@ class ReiPathsTest(unittest.TestCase):
             self.assertEqual(Path(tmpdir) / ".rei" / "memory.db", paths.memory_db_path())
             self.assertEqual(Path(tmpdir) / ".rei" / "vectorstore.db", paths.vector_store_db_path())
             self.assertEqual(Path(tmpdir) / ".rei" / "reminder.db", paths.reminder_db_path())
+            self.assertEqual(Path(tmpdir) / ".rei" / "feed.db", paths.feed_db_path())
             self.assertEqual(
                 Path(tmpdir) / ".rei" / "memory-consolidation.db",
                 paths.memory_consolidation_db_path(),

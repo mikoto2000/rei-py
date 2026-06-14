@@ -140,10 +140,10 @@
 - [x] `FeedUpdateService` を移植する。
 - [x] `FeedSummaryService` を移植する。
 - [x] `DefaultFeedArticlePageFetcher` 相当を実装する。
-- [ ] `/feed add` を実装する。
-- [ ] `/feed list` を実装する。
-- [ ] `/feed edit` を実装する。
-- [ ] `/feed delete` を実装する。
+- [x] `/feed add` を実装する。
+- [x] `/feed list` を実装する。
+- [x] `/feed edit` を実装する。
+- [x] `/feed delete` を実装する。
 - [ ] `/feed update` を実装する。
 - [ ] `/feed summary` を実装する。
 - [ ] `/feed item list` を実装する。

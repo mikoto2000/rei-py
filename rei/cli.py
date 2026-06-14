@@ -11,6 +11,8 @@ from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
 from rei.conversation_history import ConversationHistoryRepository
 from rei.database import SqliteConnectionFactory
+from rei.feed_commands import register_feed_commands
+from rei.feed_service import FeedService
 from rei.google_calendar import GoogleCalendarService
 from rei.google_calendar_tools import GoogleCalendarTools
 from rei.memory_commands import register_memory_commands
@@ -139,6 +141,9 @@ def create_command_registry(
     reminder_service = ReminderService(SqliteConnectionFactory(resolved_paths.reminder_db_path()))
     reminder_service.initialize_schema()
     register_reminder_commands(registry, reminder_service)
+    feed_service = FeedService(SqliteConnectionFactory(resolved_paths.feed_db_path()))
+    feed_service.initialize_schema()
+    register_feed_commands(registry, feed_service)
     if settings is not None and settings.memory_enabled:
         memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()
