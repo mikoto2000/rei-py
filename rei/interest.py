@@ -1,10 +1,27 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from rei.conversation_history import ConversationSnippet
+from rei.database import SqliteConnectionFactory
+
+
+@dataclass(frozen=True)
+class InterestProperties:
+    enabled: bool = False
+    lookback_days: int = 7
+    message_limit: int = 200
+    min_score: float = 0.6
+    max_topics: int = 3
+    recent_hours: int = 24
+    vector_top_k: int = 3
+    web_top_k: int = 5
+    topic_update_interval_hours: int = 24
+    past_query_lookback_days: int = 7
 
 
 @dataclass(frozen=True)
@@ -13,6 +30,17 @@ class InterestTopicCandidate:
     reason: str
     search_query: str
     score: float
+
+
+@dataclass(frozen=True)
+class InterestUpdate:
+    id: int
+    topic: str
+    reason: str
+    search_query: str
+    summary: str
+    source_urls: list[str]
+    created_at: str
 
 
 @dataclass(frozen=True)
@@ -56,6 +84,146 @@ class LlmInterestTopicExtractor:
                 conversation,
             ]
         ).strip()
+
+
+@dataclass(frozen=True)
+class ConversationInterestService:
+    conversation_history_service: Any
+    interest_topic_extractor: Any
+    properties: InterestProperties
+
+    def discover_candidates(self, past_queries: list[str] | None = None) -> list[InterestTopicCandidate]:
+        return self._discover_candidates(past_queries or [], self.properties.max_topics, self.properties.min_score)
+
+    def discover_fallback_candidates(self, past_queries: list[str] | None = None) -> list[InterestTopicCandidate]:
+        broadened_max_topics = max(self.properties.max_topics * 2, self.properties.max_topics)
+        broadened_min_score = max(0.0, self.properties.min_score - 0.2)
+        return self._discover_candidates(past_queries or [], broadened_max_topics, broadened_min_score)
+
+    def _discover_candidates(
+        self,
+        past_queries: list[str],
+        max_topics: int,
+        min_score: float,
+    ) -> list[InterestTopicCandidate]:
+        snippets = self.conversation_history_service.find_recent_user_messages(
+            lookback_days=self.properties.lookback_days,
+            limit=self.properties.message_limit,
+        )
+        extracted = self.interest_topic_extractor.extract(
+            snippets,
+            max_topics=max_topics,
+            past_queries=past_queries,
+        )
+        return [
+            candidate
+            for candidate in extracted
+            if candidate.score >= min_score
+        ][:max_topics]
+
+
+@dataclass(frozen=True)
+class InterestUpdateService:
+    connection_factory: SqliteConnectionFactory
+    now_ms: Any = lambda: int(time.time() * 1000)
+
+    def __post_init__(self) -> None:
+        self.initialize_schema()
+
+    def initialize_schema(self) -> None:
+        with self.connection_factory.transaction() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS interest_updates (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    topic TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    search_query TEXT NOT NULL UNIQUE,
+                    summary TEXT NOT NULL,
+                    source_urls TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+
+    def exists_by_search_query(self, search_query: str) -> bool:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) FROM interest_updates WHERE search_query = ?",
+                (search_query,),
+            ).fetchone()
+        return int(row[0]) > 0
+
+    def exists_by_topic_within_hours(self, topic: str, hours: int) -> bool:
+        cutoff = _iso_from_ms(self.now_ms() - hours * 60 * 60 * 1000)
+        with self.connection_factory.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT COUNT(*) FROM interest_updates
+                WHERE topic = ? AND created_at >= ?
+                """,
+                (topic, cutoff),
+            ).fetchone()
+        return int(row[0]) > 0
+
+    def list_recent_search_queries(self, days: int) -> list[str]:
+        cutoff = _iso_from_ms(self.now_ms() - days * 24 * 60 * 60 * 1000)
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT search_query
+                FROM interest_updates
+                WHERE created_at >= ?
+                ORDER BY created_at DESC
+                """,
+                (cutoff,),
+            ).fetchall()
+        return [str(row[0]) for row in rows]
+
+    def save(
+        self,
+        topic: str,
+        reason: str,
+        search_query: str,
+        summary: str,
+        source_urls: list[str],
+    ) -> InterestUpdate:
+        return self.save_with_created_at(topic, reason, search_query, summary, source_urls, self.now_ms())
+
+    def save_with_created_at(
+        self,
+        topic: str,
+        reason: str,
+        search_query: str,
+        summary: str,
+        source_urls: list[str],
+        created_at_ms: int,
+    ) -> InterestUpdate:
+        created_at = _iso_from_ms(created_at_ms)
+        with self.connection_factory.transaction() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO interest_updates (topic, reason, search_query, summary, source_urls, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (topic, reason, search_query, summary, "\n".join(source_urls), created_at),
+            )
+            row_id = int(cursor.lastrowid)
+        return InterestUpdate(row_id, topic, reason, search_query, summary, list(source_urls), created_at)
+
+    def list_recent(self, recent_hours: int) -> list[InterestUpdate]:
+        cutoff = _iso_from_ms(self.now_ms() - recent_hours * 60 * 60 * 1000)
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, topic, reason, search_query, summary, source_urls, created_at
+                FROM interest_updates
+                WHERE created_at >= ?
+                ORDER BY created_at DESC, id DESC
+                """,
+                (cutoff,),
+            ).fetchall()
+        return [_row_to_interest_update(row) for row in rows]
 
 
 def parse_interest_topic_candidates(response: str) -> list[InterestTopicCandidate]:
@@ -107,3 +275,25 @@ def _past_queries_section(past_queries: list[str]) -> str:
         return ""
     lines = "\n".join(f"- {query}" for query in past_queries)
     return f"Previously used search queries. Avoid duplicates:\n{lines}"
+
+
+def _row_to_interest_update(row) -> InterestUpdate:
+    return InterestUpdate(
+        id=int(row[0]),
+        topic=str(row[1]),
+        reason=str(row[2]),
+        search_query=str(row[3]),
+        summary=str(row[4]),
+        source_urls=_split_urls(str(row[5])),
+        created_at=str(row[6]),
+    )
+
+
+def _split_urls(source_urls: str) -> list[str]:
+    if not source_urls.strip():
+        return []
+    return source_urls.splitlines()
+
+
+def _iso_from_ms(timestamp_ms: int) -> str:
+    return datetime.fromtimestamp(timestamp_ms / 1000, UTC).isoformat()

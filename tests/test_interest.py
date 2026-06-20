@@ -1,7 +1,15 @@
 import unittest
 
 from rei.conversation_history import ConversationSnippet
-from rei.interest import LlmInterestTopicExtractor, normalize_json_array
+from rei.interest import (
+    ConversationInterestService,
+    InterestProperties,
+    InterestTopicCandidate,
+    InterestUpdateService,
+    LlmInterestTopicExtractor,
+    normalize_json_array,
+)
+from tests.database_fixtures import temporary_sqlite_database
 
 
 class FakeChatModel:
@@ -17,6 +25,26 @@ class FakeChatModel:
 class FakeMessage:
     def __init__(self, content):
         self.content = content
+
+
+class FakeHistoryService:
+    def __init__(self, snippets):
+        self.snippets = snippets
+        self.calls = []
+
+    def find_recent_user_messages(self, *, lookback_days, limit):
+        self.calls.append((lookback_days, limit))
+        return self.snippets
+
+
+class FakeTopicExtractor:
+    def __init__(self, candidates):
+        self.candidates = candidates
+        self.calls = []
+
+    def extract(self, snippets, *, max_topics, past_queries=None):
+        self.calls.append((snippets, max_topics, past_queries or []))
+        return self.candidates
 
 
 class LlmInterestTopicExtractorTest(unittest.TestCase):
@@ -113,6 +141,90 @@ class LlmInterestTopicExtractorTest(unittest.TestCase):
 
         self.assertTrue(normalized.startswith("["))
         self.assertTrue(normalized.endswith("]"))
+
+
+class ConversationInterestServiceTest(unittest.TestCase):
+    def test_discover_candidates_passes_properties_and_past_queries_to_extractor(self):
+        snippets = [ConversationSnippet("c1", "neovim の話", 1776384000000)]
+        history = FakeHistoryService(snippets)
+        extractor = FakeTopicExtractor([])
+        properties = InterestProperties(lookback_days=14, message_limit=20, max_topics=3)
+        service = ConversationInterestService(history, extractor, properties)
+
+        service.discover_candidates(["old query 1", "old query 2"])
+
+        self.assertEqual([(14, 20)], history.calls)
+        self.assertEqual([(snippets, 3, ["old query 1", "old query 2"])], extractor.calls)
+
+    def test_discover_candidates_filters_by_min_score_and_limits(self):
+        candidates = [
+            InterestTopicCandidate("A", "reason", "query-a", 0.9),
+            InterestTopicCandidate("B", "reason", "query-b", 0.4),
+            InterestTopicCandidate("C", "reason", "query-c", 0.8),
+        ]
+        service = ConversationInterestService(
+            FakeHistoryService([ConversationSnippet("c1", "message", 1776384000000)]),
+            FakeTopicExtractor(candidates),
+            InterestProperties(max_topics=1, min_score=0.6),
+        )
+
+        discovered = service.discover_candidates([])
+
+        self.assertEqual(["A"], [candidate.topic for candidate in discovered])
+
+    def test_discover_fallback_candidates_broadens_max_topics_and_threshold(self):
+        broad = InterestTopicCandidate("topic", "reason", "query", 0.45)
+        extractor = FakeTopicExtractor([broad])
+        service = ConversationInterestService(
+            FakeHistoryService([ConversationSnippet("c1", "message", 1776384000000)]),
+            extractor,
+            InterestProperties(max_topics=3, min_score=0.6),
+        )
+
+        discovered = service.discover_fallback_candidates(["old query"])
+
+        self.assertEqual([broad], discovered)
+        self.assertEqual(6, extractor.calls[0][1])
+        self.assertEqual(["old query"], extractor.calls[0][2])
+
+
+class InterestUpdateServiceTest(unittest.TestCase):
+    def test_save_and_list_recent_round_trips_interest_update(self):
+        with temporary_sqlite_database() as database:
+            service = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+
+            update = service.save("Neovim", "reason", "query", "summary", ["https://example.com"])
+            recent = service.list_recent(24)
+
+        self.assertEqual("Neovim", update.topic)
+        self.assertEqual(1, update.id)
+        self.assertEqual([update], recent)
+        self.assertEqual(["https://example.com"], recent[0].source_urls)
+
+    def test_exists_by_search_query(self):
+        with temporary_sqlite_database() as database:
+            service = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+            service.save("Neovim", "reason", "query", "summary", [])
+
+            self.assertTrue(service.exists_by_search_query("query"))
+            self.assertFalse(service.exists_by_search_query("other"))
+
+    def test_exists_by_topic_within_hours_uses_created_at_cutoff(self):
+        with temporary_sqlite_database() as database:
+            service = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+            service.save_with_created_at("Neovim", "reason", "recent", "summary", [], 1776384000000 - 60 * 60 * 1000)
+            service.save_with_created_at("Vim", "reason", "old", "summary", [], 1776384000000 - 3 * 60 * 60 * 1000)
+
+            self.assertTrue(service.exists_by_topic_within_hours("Neovim", 2))
+            self.assertFalse(service.exists_by_topic_within_hours("Vim", 2))
+
+    def test_list_recent_search_queries_filters_by_days(self):
+        with temporary_sqlite_database() as database:
+            service = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+            service.save_with_created_at("A", "reason", "within", "summary", [], 1776384000000 - 24 * 60 * 60 * 1000)
+            service.save_with_created_at("B", "reason", "outside", "summary", [], 1776384000000 - 10 * 24 * 60 * 60 * 1000)
+
+            self.assertEqual(["within"], service.list_recent_search_queries(7))
 
 
 if __name__ == "__main__":

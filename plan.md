@@ -240,8 +240,8 @@
 - [x] `InterestProperties` を移植する。
 - [x] `ConversationHistoryService` を移植する。
 - [x] `LlmInterestTopicExtractor` を移植する。
-- [ ] `ConversationInterestService` を移植する。
-- [ ] `InterestUpdateService` を移植する。
+- [x] `ConversationInterestService` を移植する。
+- [x] `InterestUpdateService` を移植する。
 - [ ] `InterestDiscoveryJob` を移植する。
 - [ ] `/interest list` を実装する。
 - [ ] `/interest discover` を実装する。
