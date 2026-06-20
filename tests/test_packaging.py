@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import tomllib
 import unittest
+from importlib import import_module
 from pathlib import Path
 
 
@@ -17,6 +18,14 @@ class PackagingTest(unittest.TestCase):
 
         self.assertIn("mcp", optional_dependencies)
         self.assertIn("google", optional_dependencies)
+
+    def test_rei_console_script_points_to_cli_main(self):
+        script_target = _load_pyproject()["project"]["scripts"]["rei"]
+        module_name, function_name = script_target.split(":")
+
+        self.assertEqual("rei.cli", module_name)
+        self.assertEqual("main", function_name)
+        self.assertTrue(callable(getattr(import_module(module_name), function_name)))
 
 
 def _load_pyproject():
