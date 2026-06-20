@@ -43,6 +43,12 @@ from rei.sensitive_info_detector import SensitiveInfoDetector
 from rei.schedule_commands import register_schedule_commands
 from rei.settings import Settings, load_system_prompt
 from rei.shell import Shell
+from rei.sound_notification import (
+    ChatResponseNarrator,
+    SoundNotificationProperties,
+    SoundNotificationService,
+    SoundNotificationTools,
+)
 from rei.search_commands import register_search_commands
 from rei.search_knowledge import SearchKnowledgeService, SearchKnowledgeTools
 from rei.task_commands import register_task_commands
@@ -149,6 +155,14 @@ def create_agent(
     vector_service.initialize_schema()
     vector_document_tools = VectorDocumentTools(vector_service)
     search_knowledge_tools = SearchKnowledgeTools(SearchKnowledgeService(vector_service, web_search_orchestrator))
+    sound_notification_service = SoundNotificationService(
+        SoundNotificationProperties(
+            enabled=resolved_settings.sound_notification_enabled,
+            command=resolved_settings.sound_notification_command,
+            timeout_seconds=resolved_settings.sound_notification_timeout_seconds,
+        )
+    )
+    sound_notification_tools = SoundNotificationTools(sound_notification_service)
     system_prompt = system_prompt_loader()
     executor_kwargs_candidates = [
         {
@@ -162,6 +176,7 @@ def create_agent(
             "web_search_tools": web_search_tools,
             "vector_document_tools": vector_document_tools,
             "search_knowledge_tools": search_knowledge_tools,
+            "sound_notification_tools": sound_notification_tools,
         },
         {"memory_tools": memory_tools, "task_tools": task_tools},
         {"memory_tools": memory_tools},
@@ -174,6 +189,7 @@ def create_agent(
         {"web_search_tools": web_search_tools},
         {"vector_document_tools": vector_document_tools},
         {"search_knowledge_tools": search_knowledge_tools},
+        {"sound_notification_tools": sound_notification_tools},
         {},
     ]
     for executor_kwargs in executor_kwargs_candidates:
@@ -394,11 +410,20 @@ def main(
                 llm_client=getattr(agent, "chat", lambda prompt: ""),
                 conversation_history_repository=conversation_repository,
             )
+        sound_notification_service = SoundNotificationService(
+            SoundNotificationProperties(
+                enabled=settings.sound_notification_enabled,
+                command=settings.sound_notification_command,
+                timeout_seconds=settings.sound_notification_timeout_seconds,
+            )
+        )
         shell = shell_factory(
             agent=agent,
             model_name=model_name or model_holder.get,
             command_registry=create_command_registry(agent, model_holder, settings=settings, paths=paths),
             memory_consolidator=memory_consolidator,
+            completion_notifier=sound_notification_service.notify,
+            chat_response_narrator=ChatResponseNarrator(sound_notification_service),
         )
         return shell.run(stdout=stdout, stderr=stderr)
 

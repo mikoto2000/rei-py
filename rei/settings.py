@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+import shlex
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any, Mapping
@@ -36,6 +37,9 @@ class Settings:
     sqlite_vec_cache_dir: Path = Path(".rei/extensions/sqlite-vec")
     sqlite_vec_extension_path: Path | None = None
     sqlite_vec_release_base_url: str = "https://github.com/asg017/sqlite-vec/releases/download"
+    sound_notification_enabled: bool = False
+    sound_notification_command: list[str] = field(default_factory=list)
+    sound_notification_timeout_seconds: int = 300
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -213,6 +217,32 @@ class Settings:
                     "https://github.com/asg017/sqlite-vec/releases/download",
                 ),
             ),
+            sound_notification_enabled=_bool_setting(
+                "REI_SOUND_NOTIFICATION_ENABLED",
+                _env_or_config_or_default(
+                    source,
+                    "REI_SOUND_NOTIFICATION_ENABLED",
+                    config,
+                    "rei.sound-notification.enabled",
+                    "false",
+                ),
+            ),
+            sound_notification_command=_command_setting(
+                source,
+                "REI_SOUND_NOTIFICATION_COMMAND",
+                config,
+                "rei.sound-notification.command",
+            ),
+            sound_notification_timeout_seconds=_int_setting(
+                "REI_SOUND_NOTIFICATION_TIMEOUT_SECONDS",
+                _env_or_config_or_default(
+                    source,
+                    "REI_SOUND_NOTIFICATION_TIMEOUT_SECONDS",
+                    config,
+                    "rei.sound-notification.timeout-seconds",
+                    "300",
+                ),
+            ),
         )
 
 
@@ -321,6 +351,19 @@ def _optional_path(value: str | None) -> Path | None:
     if value is None or not str(value).strip():
         return None
     return Path(str(value))
+
+
+def _command_setting(env: Mapping[str, str], env_name: str, config: Mapping[str, Any], config_path: str) -> list[str]:
+    if env_name in env:
+        value = env[env_name]
+        return [] if not value.strip() else shlex.split(value)
+    value = _get_nested(config, config_path)
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    text = str(value)
+    return [] if not text.strip() else shlex.split(text)
 
 
 def _float_setting(name: str, value: str) -> float:

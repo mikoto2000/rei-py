@@ -307,6 +307,19 @@ class AgentTest(unittest.TestCase):
 
         self.assertIn("searchKnowledge", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_sound_notification_tools_when_provided(self):
+        class FakeSoundNotificationTools:
+            def sound_notify(self, message):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            sound_notification_tools=FakeSoundNotificationTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("soundNotify", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}

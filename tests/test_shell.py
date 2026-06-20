@@ -39,6 +39,22 @@ class FakeMemoryConsolidator:
         return self.should_suggest
 
 
+class FakeChatResponseNarrator:
+    def __init__(self, narrated):
+        self.narrated = narrated
+        self.reset_calls = 0
+        self.messages = []
+
+    def reset(self):
+        self.reset_calls += 1
+
+    def narrate_if_completed(self, message):
+        self.messages.append(message)
+
+    def was_narrated(self):
+        return self.narrated
+
+
 class ShellTest(unittest.TestCase):
     def test_normal_input_is_sent_to_chat_until_exit(self):
         agent = FakeAgent()
@@ -100,6 +116,34 @@ class ShellTest(unittest.TestCase):
     def test_chat_completion_notifier_is_called_after_successful_chat(self):
         calls = []
         shell = make_shell(completion_notifier=lambda message: calls.append(message))
+        inputs = iter(["hello", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual(["コマンド実行が完了しました"], calls)
+
+    def test_chat_response_narrator_receives_answer_and_suppresses_completion_notification(self):
+        calls = []
+        narrator = FakeChatResponseNarrator(narrated=True)
+        shell = make_shell(
+            chat_response_narrator=narrator,
+            completion_notifier=lambda message: calls.append(message),
+        )
+        inputs = iter(["hello", "/exit"])
+
+        shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())
+
+        self.assertEqual(1, narrator.reset_calls)
+        self.assertEqual(["answer: hello"], narrator.messages)
+        self.assertEqual([], calls)
+
+    def test_completion_notification_runs_when_chat_response_was_not_narrated(self):
+        calls = []
+        narrator = FakeChatResponseNarrator(narrated=False)
+        shell = make_shell(
+            chat_response_narrator=narrator,
+            completion_notifier=lambda message: calls.append(message),
+        )
         inputs = iter(["hello", "/exit"])
 
         shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO())

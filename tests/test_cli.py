@@ -37,11 +37,21 @@ class CliTest(unittest.TestCase):
             pass
 
         class FakeShell:
-            def __init__(self, agent, model_name, command_registry=None, memory_consolidator=None):
+            def __init__(
+                self,
+                agent,
+                model_name,
+                command_registry=None,
+                memory_consolidator=None,
+                completion_notifier=None,
+                chat_response_narrator=None,
+            ):
                 created["agent"] = agent
                 created["model_name"] = model_name
                 created["command_registry"] = command_registry
                 created["memory_consolidator"] = memory_consolidator
+                created["completion_notifier"] = completion_notifier
+                created["chat_response_narrator"] = chat_response_narrator
 
             def run(self, stdout, stderr):
                 created["ran"] = True
@@ -62,6 +72,8 @@ class CliTest(unittest.TestCase):
         self.assertEqual("test-model", created["model_name"])
         self.assertIsNotNone(created["command_registry"])
         self.assertIsNotNone(created["memory_consolidator"])
+        self.assertIsNotNone(created["completion_notifier"])
+        self.assertIsNotNone(created["chat_response_narrator"])
 
     def test_create_command_registry_registers_chat_and_model_commands(self):
         class FakeAgent:
@@ -603,6 +615,36 @@ class CliTest(unittest.TestCase):
             )
 
         self.assertIsNotNone(captured["search_knowledge_tools"])
+
+    def test_create_agent_passes_sound_notification_tools_to_executor_factory(self):
+        captured = {}
+
+        class FakeExecutor:
+            def invoke(self, payload):
+                return {"output": "answer"}
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=False,
+            sound_notification_enabled=False,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            create_agent(
+                settings=settings,
+                paths=ReiPaths(Path(tmpdir)),
+                executor_factory=lambda settings, system_prompt, sound_notification_tools=None: captured.setdefault(
+                    "sound_notification_tools", sound_notification_tools
+                )
+                or FakeExecutor(),
+                system_prompt_loader=lambda: "system",
+            )
+
+        self.assertIsNotNone(captured["sound_notification_tools"])
 
     def test_create_agent_injects_persisted_chat_history(self):
         class FakeExecutor:

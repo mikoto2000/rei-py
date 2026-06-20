@@ -29,6 +29,9 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(Path.cwd() / ".rei" / "extensions" / "sqlite-vec", settings.sqlite_vec_cache_dir)
         self.assertIsNone(settings.sqlite_vec_extension_path)
         self.assertEqual("https://github.com/asg017/sqlite-vec/releases/download", settings.sqlite_vec_release_base_url)
+        self.assertFalse(settings.sound_notification_enabled)
+        self.assertEqual([], settings.sound_notification_command)
+        self.assertEqual(300, settings.sound_notification_timeout_seconds)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -53,6 +56,9 @@ class SettingsTest(unittest.TestCase):
                 "REI_SQLITE_VEC_CACHE_DIR": "/tmp/sqlite-vec-cache",
                 "REI_SQLITE_VEC_EXTENSION_PATH": "/tmp/vec0.so",
                 "REI_SQLITE_VEC_RELEASE_BASE_URL": "https://example.test/releases",
+                "REI_SOUND_NOTIFICATION_ENABLED": "true",
+                "REI_SOUND_NOTIFICATION_COMMAND": "say {{MESSAGE}}",
+                "REI_SOUND_NOTIFICATION_TIMEOUT_SECONDS": "15",
             }
         )
 
@@ -76,6 +82,9 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(Path("/tmp/sqlite-vec-cache"), settings.sqlite_vec_cache_dir)
         self.assertEqual(Path("/tmp/vec0.so"), settings.sqlite_vec_extension_path)
         self.assertEqual("https://example.test/releases", settings.sqlite_vec_release_base_url)
+        self.assertTrue(settings.sound_notification_enabled)
+        self.assertEqual(["say", "{{MESSAGE}}"], settings.sound_notification_command)
+        self.assertEqual(15, settings.sound_notification_timeout_seconds)
 
     def test_google_paths_default_under_working_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:

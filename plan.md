@@ -214,12 +214,12 @@
 
 ## Phase 16: Sound Notification
 
-- [ ] `SoundNotificationProperties` を移植する。
-- [ ] `SoundNotificationService` を移植する。
-- [ ] `ChatResponseNarrator` を移植する。
-- [ ] AI tool: `soundNotify` を実装する。
-- [ ] OS ごとの音声再生 / 通知 command を設定可能にする。
-- [ ] chat narration 完了時は command completion notification を抑制する。
+- [x] `SoundNotificationProperties` を移植する。
+- [x] `SoundNotificationService` を移植する。
+- [x] `ChatResponseNarrator` を移植する。
+- [x] AI tool: `soundNotify` を実装する。
+- [x] OS ごとの音声再生 / 通知 command を設定可能にする。
+- [x] chat narration 完了時は command completion notification を抑制する。
 
 ## Phase 17: Bluesky
 

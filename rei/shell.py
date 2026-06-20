@@ -36,6 +36,7 @@ class Shell:
     attachment_resolver: InlineAttachmentResolver = InlineAttachmentResolver()
     completion_notifier: Callable[[str], None] | None = None
     memory_consolidator: object | None = None
+    chat_response_narrator: object | None = None
 
     def run(
         self,
@@ -90,23 +91,34 @@ class Shell:
 
     def _chat(self, message: str, stdout: TextIO, stderr: TextIO) -> None:
         try:
+            if self.chat_response_narrator is not None:
+                self.chat_response_narrator.reset()
             resolved = self.attachment_resolver.resolve(message)
             for warning in resolved.warnings:
                 print(warning, file=stderr)
             prompt = resolved.to_prompt_text()
             if hasattr(self.agent, "stream_chat_events"):
-                print_chat_stream_events(self.agent.stream_chat_events(prompt), stdout)
+                answer = self._print_chat_stream_events_and_collect_answer(
+                    self.agent.stream_chat_events(prompt),
+                    stdout,
+                )
+                self._narrate_if_possible(answer)
                 self._notify_completion()
                 self._print_memory_consolidation_suggestion(stdout)
                 return
             if hasattr(self.agent, "stream_chat"):
+                answer_chunks = []
                 for chunk in self.agent.stream_chat(prompt):
                     print(chunk, end="", file=stdout)
+                    answer_chunks.append(str(chunk))
                 print(file=stdout)
+                self._narrate_if_possible("".join(answer_chunks))
                 self._notify_completion()
                 self._print_memory_consolidation_suggestion(stdout)
                 return
-            print(self.agent.chat(prompt), file=stdout)
+            answer = self.agent.chat(prompt)
+            print(answer, file=stdout)
+            self._narrate_if_possible(str(answer))
             self._notify_completion()
             self._print_memory_consolidation_suggestion(stdout)
         except BaseException as error:
@@ -173,8 +185,36 @@ class Shell:
             history.write("\n")
 
     def _notify_completion(self) -> None:
+        if self.chat_response_narrator is not None and self.chat_response_narrator.was_narrated():
+            return
         if self.completion_notifier is not None:
             self.completion_notifier(COMMAND_COMPLETION_MESSAGE)
+
+    def _narrate_if_possible(self, answer: str) -> None:
+        if self.chat_response_narrator is not None:
+            self.chat_response_narrator.narrate_if_completed(answer)
+
+    def _print_chat_stream_events_and_collect_answer(self, events, stdout: TextIO) -> str:
+        thinking_started = False
+        answer_started = False
+        answer_chunks = []
+        for event in events:
+            if event.kind == "thinking":
+                if not thinking_started:
+                    print("=== thinking ===", file=stdout)
+                    thinking_started = True
+                print(event.text, end="", file=stdout)
+            elif event.kind == "answer":
+                if not answer_started:
+                    if thinking_started:
+                        print(file=stdout)
+                    print("=== answer ===", file=stdout)
+                    answer_started = True
+                print(event.text, end="", file=stdout)
+                answer_chunks.append(event.text)
+        if thinking_started or answer_started:
+            print(file=stdout)
+        return "".join(answer_chunks)
 
     def _print_memory_consolidation_suggestion(self, stdout: TextIO) -> None:
         if self.memory_consolidator is None:
