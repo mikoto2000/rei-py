@@ -276,13 +276,13 @@
 
 ## Phase 22: Cross-Feature Regression
 
-- [ ] 起動直後に `/help` が全コマンドを表示する。
-- [ ] `/config init` 後に再起動して設定が反映される。
-- [ ] chat が memory / RAG / tools を使える。
-- [ ] briefing が Calendar / Task / Feed / Reminder / Vector Document を統合する。
-- [ ] search が vector + web を統合する。
-- [ ] 長時間 job 実行中の `/exit` 確認を実装する。
-- [ ] 主要外部 API は recorded fixture または fake server で統合テストする。
+- [x] 起動直後に `/help` が全コマンドを表示する。
+- [x] `/config init` 後に再起動して設定が反映される。
+- [x] chat が memory / RAG / tools を使える。
+- [x] briefing が Calendar / Task / Feed / Reminder / Vector Document を統合する。
+- [x] search が vector + web を統合する。
+- [x] 長時間 job 実行中の `/exit` 確認を実装する。
+- [x] 主要外部 API は recorded fixture または fake server で統合テストする。
 
 ## 推奨実装順
 

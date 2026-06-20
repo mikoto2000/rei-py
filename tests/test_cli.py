@@ -8,6 +8,7 @@ from rei.cli import create_agent, create_command_registry, main
 from rei.database import SqliteConnectionFactory
 from rei.interest import InterestUpdateService
 from rei.paths import ReiPaths
+from rei.shell import Shell
 from rei.settings import Settings, SettingsError
 
 
@@ -395,6 +396,39 @@ class CliTest(unittest.TestCase):
 
         self.assertEqual(0, exit_code)
         self.assertEqual("興味更新はありません\n", stdout.getvalue())
+
+    def test_shell_help_after_startup_lists_registered_commands(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            embedding_model="embedding-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=True,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            registry = create_command_registry(
+                FakeAgent(),
+                ModelHolder("model-a"),
+                settings=settings,
+                paths=ReiPaths(Path(tmpdir)),
+            )
+            shell = Shell(agent=FakeAgent(), model_name="model-a", command_registry=registry, history_path=None)
+            stdout = io.StringIO()
+            inputs = iter(["/help", "/exit"])
+
+            exit_code = shell.run(input_func=lambda prompt: next(inputs), stdout=stdout, stderr=io.StringIO())
+
+        output = stdout.getvalue()
+        self.assertEqual(0, exit_code)
+        for command in ["/chat", "/config", "/memory", "/task", "/reminder", "/feed", "/briefing", "/search", "/embed", "/interest", "/bsky"]:
+            self.assertIn(command, output)
 
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:

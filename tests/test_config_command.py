@@ -7,6 +7,7 @@ from pathlib import Path
 from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
 from rei.paths import ReiPaths
+from rei.settings import Settings
 
 
 class ConfigCommandTest(unittest.TestCase):
@@ -68,6 +69,28 @@ class ConfigCommandTest(unittest.TestCase):
 
             self.assertEqual(0, exit_code)
             self.assertIn("設定テンプレートを作成しました:", stdout.getvalue())
+
+    def test_settings_load_reflects_config_init_file_after_restart(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            service = ExternalConfigFileService(ReiPaths(Path(tmpdir)))
+            config_path = service.initialize_config_file(force=False)
+            config_path.write_text(
+                "\n".join(
+                    [
+                        "spring:",
+                        "  ai:",
+                        "    openai:",
+                        "      chat:",
+                        "        options:",
+                        "          model: configured-after-init",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            settings = Settings.load(env={}, cwd=Path(tmpdir))
+
+        self.assertEqual("configured-after-init", settings.chat_model)
 
 
 if __name__ == "__main__":

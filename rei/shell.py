@@ -37,6 +37,7 @@ class Shell:
     completion_notifier: Callable[[str], None] | None = None
     memory_consolidator: object | None = None
     chat_response_narrator: object | None = None
+    background_job_monitor: object | None = None
 
     def run(
         self,
@@ -65,6 +66,8 @@ class Shell:
             if not text:
                 continue
             if text in ("/exit", "/quit"):
+                if self._should_keep_running_for_background_jobs(input_func, stdout):
+                    continue
                 return 0
             if text == "/help":
                 print(format_user_input(text), end="", file=stdout)
@@ -129,6 +132,16 @@ class Shell:
                 print("[error] 回答の取得がタイムアウトしました", file=stderr)
                 return
             print(f"[error] {build_chat_error_message(error)}", file=stderr)
+
+    def _should_keep_running_for_background_jobs(self, input_func: Callable[[str], str], stdout: TextIO) -> bool:
+        if self.background_job_monitor is None:
+            return False
+        has_running_jobs = getattr(self.background_job_monitor, "has_running_jobs", None)
+        if not callable(has_running_jobs) or not has_running_jobs():
+            return False
+        answer = input_func("実行中のジョブがあります。終了しますか? [y/N] ")
+        print("実行中のジョブがあります。終了しますか? [y/N]", file=stdout)
+        return answer.strip().lower() not in ("y", "yes")
 
     def prompt(self) -> str:
         model_name = self.model_name() if callable(self.model_name) else self.model_name

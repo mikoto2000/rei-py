@@ -55,6 +55,14 @@ class FakeChatResponseNarrator:
         return self.narrated
 
 
+class FakeBackgroundJobMonitor:
+    def __init__(self, running):
+        self.running = running
+
+    def has_running_jobs(self):
+        return self.running
+
+
 class ShellTest(unittest.TestCase):
     def test_normal_input_is_sent_to_chat_until_exit(self):
         agent = FakeAgent()
@@ -212,6 +220,15 @@ class ShellTest(unittest.TestCase):
         inputs = iter(["/quit"])
 
         self.assertEqual(0, shell.run(input_func=lambda prompt: next(inputs), stdout=io.StringIO()))
+
+    def test_exit_confirms_when_background_job_is_running(self):
+        shell = make_shell(background_job_monitor=FakeBackgroundJobMonitor(True))
+        inputs = iter(["/exit", "n", "/exit", "y"])
+        stdout = io.StringIO()
+
+        self.assertEqual(0, shell.run(input_func=lambda prompt: next(inputs), stdout=stdout))
+
+        self.assertIn("実行中のジョブがあります。終了しますか? [y/N]", stdout.getvalue())
 
     def test_help_prints_available_commands(self):
         shell = make_shell()
