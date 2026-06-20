@@ -267,8 +267,8 @@
 
 ## Phase 21: Packaging / Distribution
 
-- [ ] `pyproject.toml` の dependencies を機能ごとに整理する。
-- [ ] optional dependencies を検討する。
+- [x] `pyproject.toml` の dependencies を機能ごとに整理する。
+- [x] optional dependencies を検討する。
 - [ ] `rei` console script の起動を統合テストする。
 - [ ] `README.md` を Java 版 README と同等の構成へ更新する。
 - [ ] 移行ガイド: Java 版 `.rei` から Python 版 `.rei` への互換性を記載する。

@@ -11,7 +11,14 @@ requires-python = ">=3.12"
 dependencies = [
     "langchain>=0.3,<0.4",
     "langchain-openai>=0.3,<0.4",
+    "openai>=1,<2",
     "PyYAML>=6,<7",
+]
+
+[project.optional-dependencies]
+google = []
+mcp = [
+    "mcp>=1,<2",
 ]
 
 [project.scripts]
