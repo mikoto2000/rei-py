@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date
 
 from rei.bluesky import (
     BlueskyApiClient,
@@ -9,8 +10,11 @@ from rei.bluesky import (
     BlueskyPostService,
     BlueskyPostTools,
     BlueskyProperties,
+    BlueskyReplyConversationRepository,
+    BlueskyReplyStateRepository,
     BlueskyRawPostResult,
 )
+from tests.database_fixtures import temporary_sqlite_database
 
 
 class FakeBlueskyApiClient:
@@ -152,6 +156,47 @@ class BlueskyApiClientTest(unittest.TestCase):
         )
         self.assertEqual("Bearer jwt", http_client.requests[1][2]["Authorization"])
         self.assertEqual("app.bsky.feed.post", http_client.requests[1][1]["collection"])
+
+
+class BlueskyReplyConversationRepositoryTest(unittest.TestCase):
+    def test_stores_conversation_per_handle_and_lists_handles(self):
+        with temporary_sqlite_database() as database:
+            repository = BlueskyReplyConversationRepository(database.factory)
+            repository.initialize_schema()
+
+            repository.append_user_message("alice.bsky.social", "hello")
+            repository.append_assistant_message("alice.bsky.social", "hi")
+            repository.append_user_message("bob.bsky.social", "yo")
+
+            alice = repository.find_recent("alice.bsky.social", 10)
+            bob = repository.find_recent("bob.bsky.social", 10)
+            handles = repository.list_handles()
+
+        self.assertEqual(["user", "assistant"], [message.role for message in alice])
+        self.assertEqual(["hello", "hi"], [message.content for message in alice])
+        self.assertEqual(["yo"], [message.content for message in bob])
+        self.assertEqual(["alice.bsky.social", "bob.bsky.social"], handles)
+
+
+class BlueskyReplyStateRepositoryTest(unittest.TestCase):
+    def test_tracks_last_seen_replied_posts_and_daily_count(self):
+        with temporary_sqlite_database() as database:
+            repository = BlueskyReplyStateRepository(database.factory)
+            repository.initialize_schema()
+
+            repository.save_last_seen("alice.bsky.social", "at://post/1", "2026-03-28T00:00:00Z")
+            state = repository.find_last_seen("alice.bsky.social")
+            already_before = repository.is_already_replied("at://post/2")
+            repository.mark_replied("at://post/2", "alice.bsky.social", "at://reply/2")
+            already_after = repository.is_already_replied("at://post/2")
+            repository.increment_today("alice.bsky.social", date(2026, 3, 28))
+            repository.increment_today("alice.bsky.social", date(2026, 3, 28))
+            count = repository.count_today("alice.bsky.social", date(2026, 3, 28))
+
+        self.assertEqual("at://post/1", state.last_seen_post_uri)
+        self.assertFalse(already_before)
+        self.assertTrue(already_after)
+        self.assertEqual(2, count)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Callable
 
 
@@ -119,6 +119,193 @@ class BlueskyPostTools:
         if not result.success:
             return result.message
         return f"{result.message}\npostUri: {result.post_uri}\npostUrl: {result.post_url}"
+
+
+@dataclass(frozen=True)
+class BlueskyConversationMessage:
+    role: str
+    content: str
+    created_at: str
+
+
+@dataclass(frozen=True)
+class BlueskyUserState:
+    handle: str
+    last_seen_post_uri: str | None
+    last_seen_indexed_at: str | None
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class BlueskyReplyConversationRepository:
+    connection_factory: Any
+
+    def initialize_schema(self) -> None:
+        with self.connection_factory.connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bluesky_reply_conversations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    handle TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.commit()
+
+    def append_user_message(self, handle: str, content: str) -> None:
+        self._append(handle, "user", content)
+
+    def append_assistant_message(self, handle: str, content: str) -> None:
+        self._append(handle, "assistant", content)
+
+    def find_recent(self, handle: str, limit: int) -> list[BlueskyConversationMessage]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT role, content, created_at
+                FROM bluesky_reply_conversations
+                WHERE handle = ?
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (handle, max(1, limit)),
+            ).fetchall()
+        return [BlueskyConversationMessage(row[0], row[1], row[2]) for row in reversed(rows)]
+
+    def list_handles(self) -> list[str]:
+        with self.connection_factory.connect() as connection:
+            rows = connection.execute(
+                "SELECT DISTINCT handle FROM bluesky_reply_conversations ORDER BY handle"
+            ).fetchall()
+        return [row[0] for row in rows]
+
+    def _append(self, handle: str, role: str, content: str) -> None:
+        with self.connection_factory.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO bluesky_reply_conversations(handle, role, content, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (handle, role, content, _now_iso()),
+            )
+            connection.commit()
+
+
+@dataclass(frozen=True)
+class BlueskyReplyStateRepository:
+    connection_factory: Any
+
+    def initialize_schema(self) -> None:
+        with self.connection_factory.connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bluesky_reply_user_state (
+                    handle TEXT PRIMARY KEY,
+                    last_seen_post_uri TEXT,
+                    last_seen_indexed_at TEXT,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bluesky_replied_posts (
+                    post_uri TEXT PRIMARY KEY,
+                    handle TEXT NOT NULL,
+                    replied_post_uri TEXT,
+                    replied_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bluesky_reply_daily_count (
+                    handle TEXT NOT NULL,
+                    date TEXT NOT NULL,
+                    count INTEGER NOT NULL,
+                    PRIMARY KEY(handle, date)
+                )
+                """
+            )
+            connection.commit()
+
+    def find_last_seen(self, handle: str) -> BlueskyUserState | None:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT handle, last_seen_post_uri, last_seen_indexed_at, updated_at
+                FROM bluesky_reply_user_state
+                WHERE handle = ?
+                """,
+                (handle,),
+            ).fetchone()
+        if row is None:
+            return None
+        return BlueskyUserState(row[0], row[1], row[2], row[3])
+
+    def save_last_seen(self, handle: str, post_uri: str, indexed_at: str | None) -> None:
+        now = _now_iso()
+        with self.connection_factory.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE bluesky_reply_user_state
+                SET last_seen_post_uri = ?, last_seen_indexed_at = ?, updated_at = ?
+                WHERE handle = ?
+                """,
+                (post_uri, indexed_at, now, handle),
+            )
+            if cursor.rowcount == 0:
+                connection.execute(
+                    """
+                    INSERT INTO bluesky_reply_user_state(handle, last_seen_post_uri, last_seen_indexed_at, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (handle, post_uri, indexed_at, now),
+                )
+            connection.commit()
+
+    def is_already_replied(self, post_uri: str) -> bool:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) FROM bluesky_replied_posts WHERE post_uri = ?",
+                (post_uri,),
+            ).fetchone()
+        return row is not None and int(row[0]) > 0
+
+    def mark_replied(self, post_uri: str, handle: str, replied_post_uri: str) -> None:
+        with self.connection_factory.connect() as connection:
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO bluesky_replied_posts(post_uri, handle, replied_post_uri, replied_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (post_uri, handle, replied_post_uri, _now_iso()),
+            )
+            connection.commit()
+
+    def count_today(self, handle: str, target_date: date) -> int:
+        with self.connection_factory.connect() as connection:
+            row = connection.execute(
+                "SELECT count FROM bluesky_reply_daily_count WHERE handle = ? AND date = ?",
+                (handle, target_date.isoformat()),
+            ).fetchone()
+        return 0 if row is None else int(row[0])
+
+    def increment_today(self, handle: str, target_date: date) -> None:
+        with self.connection_factory.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE bluesky_reply_daily_count SET count = count + 1 WHERE handle = ? AND date = ?",
+                (handle, target_date.isoformat()),
+            )
+            if cursor.rowcount == 0:
+                connection.execute(
+                    "INSERT INTO bluesky_reply_daily_count(handle, date, count) VALUES (?, ?, 1)",
+                    (handle, target_date.isoformat()),
+                )
+            connection.commit()
 
 
 class _UrllibJsonHttpClient:

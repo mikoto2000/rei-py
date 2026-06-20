@@ -227,8 +227,8 @@
 - [x] AT Protocol client wrapper を追加する。
 - [x] `BlueskyPostService` を移植する。
 - [ ] `BlueskyReplyService` を移植する。
-- [ ] `BlueskyReplyConversationRepository` を移植する。
-- [ ] `BlueskyReplyStateRepository` を移植する。
+- [x] `BlueskyReplyConversationRepository` を移植する。
+- [x] `BlueskyReplyStateRepository` を移植する。
 - [ ] `/bsky reply` を実装する。
 - [ ] `/bsky history-users` を実装する。
 - [ ] `/bsky history` を実装する。
