@@ -4,7 +4,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rei.mcp import McpServerDefinition, McpStdioServerManager, load_mcp_stdio_servers
+from rei.mcp import (
+    McpServerDefinition,
+    McpStdioServerManager,
+    McpToolAdapter,
+    McpToolExecutionError,
+    format_mcp_tool_execution_error,
+    load_mcp_stdio_servers,
+)
 
 
 class FakeProcess:
@@ -137,6 +144,37 @@ class McpStdioServerManagerTest(unittest.TestCase):
 
         self.assertTrue(process.terminated)
         self.assertTrue(process.killed)
+
+
+class McpToolAdapterTest(unittest.TestCase):
+    def test_run_delegates_to_call_tool(self):
+        calls = []
+        adapter = McpToolAdapter(
+            server_name="filesystem",
+            tool_name="read_file",
+            description="Read file",
+            call_tool=lambda name, arguments: calls.append((name, arguments)) or "content",
+        )
+
+        self.assertEqual("content", adapter.run({"path": "README.md"}))
+        self.assertEqual([("read_file", {"path": "README.md"})], calls)
+
+    def test_run_wraps_execution_error_with_server_and_tool_name(self):
+        adapter = McpToolAdapter(
+            server_name="filesystem",
+            tool_name="read_file",
+            description="Read file",
+            call_tool=lambda name, arguments: (_ for _ in ()).throw(RuntimeError("permission denied")),
+        )
+
+        with self.assertRaisesRegex(McpToolExecutionError, "filesystem/read_file: permission denied"):
+            adapter.run({"path": "secret.txt"})
+
+    def test_format_mcp_tool_execution_error(self):
+        self.assertEqual(
+            "MCP tool execution failed: filesystem/read_file: permission denied",
+            format_mcp_tool_execution_error("filesystem", "read_file", RuntimeError("permission denied")),
+        )
 
 
 if __name__ == "__main__":

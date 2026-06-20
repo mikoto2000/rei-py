@@ -23,6 +23,30 @@ class RunningMcpServer:
     process: Any
 
 
+class McpToolExecutionError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class McpToolAdapter:
+    server_name: str
+    tool_name: str
+    description: str
+    call_tool: Any
+
+    @property
+    def name(self) -> str:
+        return f"mcp_{self.server_name}_{self.tool_name}"
+
+    def run(self, arguments: dict[str, Any] | None = None) -> Any:
+        try:
+            return self.call_tool(self.tool_name, arguments or {})
+        except Exception as error:
+            raise McpToolExecutionError(
+                format_mcp_tool_execution_error(self.server_name, self.tool_name, error)
+            ) from error
+
+
 class McpStdioServerManager:
     def __init__(
         self,
@@ -98,3 +122,7 @@ def _resolve_file_location(location: str, cwd: Path) -> Path:
     else:
         path = Path(unquote(raw))
     return path if path.is_absolute() else cwd / path
+
+
+def format_mcp_tool_execution_error(server_name: str, tool_name: str, error: Exception) -> str:
+    return f"MCP tool execution failed: {server_name}/{tool_name}: {error}"

@@ -253,7 +253,7 @@
 - [x] `.rei/mcp-servers.json` 読み込みを実装する。
 - [x] Python LangChain agent へ MCP tools を登録する方法を決める。
 - [x] MCP server 起動 / 終了管理を実装する。
-- [ ] MCP tool 実行エラーの表示を Java 版に寄せる。
+- [x] MCP tool 実行エラーの表示を Java 版に寄せる。
 
 ## Phase 20: Scheduling / Background Jobs
 
