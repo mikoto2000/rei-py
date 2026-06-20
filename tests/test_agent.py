@@ -320,6 +320,19 @@ class AgentTest(unittest.TestCase):
 
         self.assertIn("soundNotify", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_includes_bluesky_post_tools_when_provided(self):
+        class FakeBlueskyPostTools:
+            def bluesky_post(self, text):
+                pass
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            bluesky_post_tools=FakeBlueskyPostTools(),
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIn("blueskyPost", [tool.name for tool in tools])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}

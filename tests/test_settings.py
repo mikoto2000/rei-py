@@ -32,6 +32,10 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(settings.sound_notification_enabled)
         self.assertEqual([], settings.sound_notification_command)
         self.assertEqual(300, settings.sound_notification_timeout_seconds)
+        self.assertFalse(settings.bluesky_enabled)
+        self.assertEqual("", settings.bluesky_handle)
+        self.assertEqual("", settings.bluesky_app_password)
+        self.assertEqual(300, settings.bluesky_max_post_length)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -59,6 +63,10 @@ class SettingsTest(unittest.TestCase):
                 "REI_SOUND_NOTIFICATION_ENABLED": "true",
                 "REI_SOUND_NOTIFICATION_COMMAND": "say {{MESSAGE}}",
                 "REI_SOUND_NOTIFICATION_TIMEOUT_SECONDS": "15",
+                "REI_BLUESKY_ENABLED": "true",
+                "REI_BLUESKY_HANDLE": "rei.bsky.social",
+                "REI_BLUESKY_APP_PASSWORD": "app-password",
+                "REI_BLUESKY_MAX_POST_LENGTH": "200",
             }
         )
 
@@ -85,6 +93,10 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(settings.sound_notification_enabled)
         self.assertEqual(["say", "{{MESSAGE}}"], settings.sound_notification_command)
         self.assertEqual(15, settings.sound_notification_timeout_seconds)
+        self.assertTrue(settings.bluesky_enabled)
+        self.assertEqual("rei.bsky.social", settings.bluesky_handle)
+        self.assertEqual("app-password", settings.bluesky_app_password)
+        self.assertEqual(200, settings.bluesky_max_post_length)
 
     def test_google_paths_default_under_working_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:

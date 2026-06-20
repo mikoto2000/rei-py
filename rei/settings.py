@@ -40,6 +40,10 @@ class Settings:
     sound_notification_enabled: bool = False
     sound_notification_command: list[str] = field(default_factory=list)
     sound_notification_timeout_seconds: int = 300
+    bluesky_enabled: bool = False
+    bluesky_handle: str = ""
+    bluesky_app_password: str = ""
+    bluesky_max_post_length: int = 300
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -240,6 +244,34 @@ class Settings:
                     "REI_SOUND_NOTIFICATION_TIMEOUT_SECONDS",
                     config,
                     "rei.sound-notification.timeout-seconds",
+                    "300",
+                ),
+            ),
+            bluesky_enabled=_bool_setting(
+                "REI_BLUESKY_ENABLED",
+                _env_or_config_or_default(source, "REI_BLUESKY_ENABLED", config, "rei.bluesky.enabled", "false"),
+            ),
+            bluesky_handle=_env_or_config_or_default(
+                source,
+                "REI_BLUESKY_HANDLE",
+                config,
+                "rei.bluesky.handle",
+                "",
+            ),
+            bluesky_app_password=_env_or_config_or_default(
+                source,
+                "REI_BLUESKY_APP_PASSWORD",
+                config,
+                "rei.bluesky.app-password",
+                "",
+            ),
+            bluesky_max_post_length=_int_setting(
+                "REI_BLUESKY_MAX_POST_LENGTH",
+                _env_or_config_or_default(
+                    source,
+                    "REI_BLUESKY_MAX_POST_LENGTH",
+                    config,
+                    "rei.bluesky.max-post-length",
                     "300",
                 ),
             ),

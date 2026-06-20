@@ -91,6 +91,10 @@ _SOUND_NOTIFICATION_TOOL_SPECS = [
     ("soundNotify", "音声通知を実行します。ユーザーへの重要なお知らせ・リマインダー・アラートを音声で伝えたいときに使用します。", "sound_notify"),
 ]
 
+_BLUESKY_POST_TOOL_SPECS = [
+    ("blueskyPost", "Bluesky にメッセージを投稿する。成功した場合は投稿 URL を返します。", "bluesky_post"),
+]
+
 
 @dataclass(frozen=True)
 class ChatStreamEvent:
@@ -111,6 +115,7 @@ def build_langchain_tools(
     vector_document_tools: Any | None = None,
     search_knowledge_tools: Any | None = None,
     sound_notification_tools: Any | None = None,
+    bluesky_post_tools: Any | None = None,
     structured_tool_cls: Any | None = None,
 ) -> list[Any]:
     tools = core_tools or CoreTools()
@@ -138,6 +143,8 @@ def build_langchain_tools(
         specs.append((search_knowledge_tools, _SEARCH_KNOWLEDGE_TOOL_SPECS))
     if sound_notification_tools is not None:
         specs.append((sound_notification_tools, _SOUND_NOTIFICATION_TOOL_SPECS))
+    if bluesky_post_tools is not None:
+        specs.append((bluesky_post_tools, _BLUESKY_POST_TOOL_SPECS))
     return [
         structured_tool.from_function(
             func=getattr(tool_source, method_name),
@@ -171,6 +178,7 @@ def build_agent_executor(
     vector_document_tools: Any | None = None,
     search_knowledge_tools: Any | None = None,
     sound_notification_tools: Any | None = None,
+    bluesky_post_tools: Any | None = None,
 ) -> Any:
     chat_model_factory = chat_model_factory or _import_chat_openai()
     prompt_cls = prompt_cls or _import_chat_prompt_template()
@@ -198,6 +206,7 @@ def build_agent_executor(
         vector_document_tools=vector_document_tools,
         search_knowledge_tools=search_knowledge_tools,
         sound_notification_tools=sound_notification_tools,
+        bluesky_post_tools=bluesky_post_tools,
         structured_tool_cls=structured_tool_cls,
     )
     prompt = prompt_cls.from_messages(

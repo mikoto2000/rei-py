@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from rei.agent import ReiAgent, build_agent_executor
+from rei.bluesky import BlueskyApiClient, BlueskyPostService, BlueskyPostTools, BlueskyProperties
 from rei.briefing_commands import register_briefing_commands
 from rei.briefing_narrators import AiBriefingNarrator
 from rei.briefing_service import BriefingService
@@ -163,6 +164,17 @@ def create_agent(
         )
     )
     sound_notification_tools = SoundNotificationTools(sound_notification_service)
+    bluesky_post_tools = BlueskyPostTools(
+        BlueskyPostService(
+            BlueskyProperties(
+                enabled=resolved_settings.bluesky_enabled,
+                handle=resolved_settings.bluesky_handle,
+                app_password=resolved_settings.bluesky_app_password,
+                max_post_length=resolved_settings.bluesky_max_post_length,
+            ),
+            BlueskyApiClient(),
+        )
+    )
     system_prompt = system_prompt_loader()
     executor_kwargs_candidates = [
         {
@@ -177,6 +189,7 @@ def create_agent(
             "vector_document_tools": vector_document_tools,
             "search_knowledge_tools": search_knowledge_tools,
             "sound_notification_tools": sound_notification_tools,
+            "bluesky_post_tools": bluesky_post_tools,
         },
         {"memory_tools": memory_tools, "task_tools": task_tools},
         {"memory_tools": memory_tools},
@@ -190,6 +203,7 @@ def create_agent(
         {"vector_document_tools": vector_document_tools},
         {"search_knowledge_tools": search_knowledge_tools},
         {"sound_notification_tools": sound_notification_tools},
+        {"bluesky_post_tools": bluesky_post_tools},
         {},
     ]
     for executor_kwargs in executor_kwargs_candidates:
