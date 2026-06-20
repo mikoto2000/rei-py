@@ -333,6 +333,17 @@ class AgentTest(unittest.TestCase):
 
         self.assertIn("blueskyPost", [tool.name for tool in tools])
 
+    def test_build_langchain_tools_appends_mcp_tools_when_provided(self):
+        mcp_tool = FakeStructuredTool(name="mcpFilesystemRead", description="Read through MCP", func=lambda: None)
+
+        tools = build_langchain_tools(
+            CoreTools(),
+            mcp_tools=[mcp_tool],
+            structured_tool_cls=FakeStructuredTool,
+        )
+
+        self.assertIs(mcp_tool, tools[-1])
+
     def test_core_tool_schema_argument_names_match_java_tools(self):
         tools = build_langchain_tools(CoreTools(), structured_tool_cls=FakeStructuredTool)
         by_name = {tool.name: tool for tool in tools}
