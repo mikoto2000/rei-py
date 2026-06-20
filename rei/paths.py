@@ -20,6 +20,9 @@ class ReiPaths:
     def feed_db_path(self) -> Path:
         return self._dot_rei() / "feed.db"
 
+    def bluesky_db_path(self) -> Path:
+        return self._dot_rei() / "bluesky.db"
+
     def memory_consolidation_db_path(self) -> Path:
         return self._dot_rei() / "memory-consolidation.db"
 

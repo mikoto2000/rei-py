@@ -226,13 +226,13 @@
 - [x] `BlueskyProperties` を移植する。
 - [x] AT Protocol client wrapper を追加する。
 - [x] `BlueskyPostService` を移植する。
-- [ ] `BlueskyReplyService` を移植する。
+- [x] `BlueskyReplyService` を移植する。
 - [x] `BlueskyReplyConversationRepository` を移植する。
 - [x] `BlueskyReplyStateRepository` を移植する。
-- [ ] `/bsky reply` を実装する。
-- [ ] `/bsky history-users` を実装する。
-- [ ] `/bsky history` を実装する。
-- [ ] reply scheduler を実装する。
+- [x] `/bsky reply` を実装する。
+- [x] `/bsky history-users` を実装する。
+- [x] `/bsky history` を実装する。
+- [x] reply scheduler を実装する。
 - [x] AI tool: `blueskyPost` を実装する。
 
 ## Phase 18: Interest Discovery

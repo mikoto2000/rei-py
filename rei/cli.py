@@ -8,7 +8,14 @@ from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from rei.agent import ReiAgent, build_agent_executor
-from rei.bluesky import BlueskyApiClient, BlueskyPostService, BlueskyPostTools, BlueskyProperties
+from rei.bluesky import (
+    BlueskyApiClient,
+    BlueskyPostService,
+    BlueskyPostTools,
+    BlueskyProperties,
+    BlueskyReplyConversationRepository,
+)
+from rei.bsky_commands import register_bsky_commands
 from rei.briefing_commands import register_briefing_commands
 from rei.briefing_narrators import AiBriefingNarrator
 from rei.briefing_service import BriefingService
@@ -298,6 +305,21 @@ def create_command_registry(
     )
     if vector_service is not None:
         register_embed_commands(registry, vector_service)
+    if settings is not None:
+        bluesky_connection_factory = SqliteConnectionFactory(resolved_paths.bluesky_db_path())
+        bluesky_conversation_repository = BlueskyReplyConversationRepository(bluesky_connection_factory)
+        bluesky_conversation_repository.initialize_schema()
+        bluesky_post_service = BlueskyPostService(
+            BlueskyProperties(
+                enabled=settings.bluesky_enabled,
+                handle=settings.bluesky_handle,
+                app_password=settings.bluesky_app_password,
+                max_post_length=settings.bluesky_max_post_length,
+            ),
+            BlueskyApiClient(),
+            conversation_repository=bluesky_conversation_repository,
+        )
+        register_bsky_commands(registry, bluesky_post_service, bluesky_conversation_repository)
     if settings is not None and settings.memory_enabled:
         memory_service = briefing_memory_service or MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         memory_service.initialize_schema()

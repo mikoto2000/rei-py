@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 
 from rei.bluesky import (
     BlueskyApiClient,
@@ -10,7 +10,14 @@ from rei.bluesky import (
     BlueskyPostService,
     BlueskyPostTools,
     BlueskyProperties,
+    BlueskyReplyTarget,
+    BlueskyReplyProperties,
+    BlueskyReplyService,
+    BlueskyReplyScheduler,
     BlueskyReplyConversationRepository,
+    BlueskyReplyTextGenerator,
+    BlueskyReplyUser,
+    BlueskyFeedPost,
     BlueskyReplyStateRepository,
     BlueskyRawPostResult,
 )
@@ -33,6 +40,18 @@ class FakeBlueskyApiClient:
     def create_post(self, access_jwt, did, text):
         self.calls.append(("create_post", access_jwt, did, text))
         return self.post_result
+
+    def get_author_feed(self, did, limit, access_jwt=None):
+        self.calls.append(("get_author_feed", did, limit, access_jwt))
+        return []
+
+    def create_reply(self, access_jwt, did, text, parent_uri, parent_cid, root_uri, root_cid):
+        self.calls.append(("create_reply", access_jwt, did, text, parent_uri, parent_cid, root_uri, root_cid))
+        return BlueskyRawPostResult(True, "at://did:plc:abc/app.bsky.feed.post/reply")
+
+    def resolve_reply_target(self, access_jwt, target):
+        self.calls.append(("resolve_reply_target", access_jwt, target))
+        return BlueskyReplyTarget("at://target/post/1", "cid-parent", "at://target/post/1", "cid-parent", "target text")
 
 
 class BlueskyPostServiceTest(unittest.TestCase):
@@ -100,6 +119,24 @@ class BlueskyPostServiceTest(unittest.TestCase):
 
         self.assertFalse(result.success)
         self.assertEqual("Bluesky post failed due to unexpected error", result.message)
+
+    def test_reply_creates_reply_and_appends_conversation(self):
+        client = FakeBlueskyApiClient()
+        conversation = InMemoryConversationRepository()
+        service = BlueskyPostService(
+            BlueskyProperties(enabled=True, handle="test.bsky.social", app_password="app-password"),
+            client,
+            reply_text_generator=FakeReplyTextGenerator("生成返信"),
+            conversation_repository=conversation,
+        )
+
+        result = service.reply("at://target/post/1", "hello")
+
+        self.assertTrue(result.success)
+        self.assertEqual("Bluesky reply created", result.message)
+        self.assertEqual("https://bsky.app/profile/did:plc:abc/post/reply", result.post_url)
+        self.assertIn(("user", "target", "target text"), conversation.messages)
+        self.assertIn(("assistant", "target", "hello"), conversation.messages)
 
 
 class BlueskyPostToolsTest(unittest.TestCase):
@@ -197,6 +234,151 @@ class BlueskyReplyStateRepositoryTest(unittest.TestCase):
         self.assertFalse(already_before)
         self.assertTrue(already_after)
         self.assertEqual(2, count)
+
+
+class FakeAuthorFeedClient:
+    def __init__(self, did="did:plc:alice"):
+        self.did = did
+        self.calls = []
+
+    def resolve_did(self, handle):
+        self.calls.append(("resolve_did", handle))
+        return self.did
+
+
+class FakeReplyTextGenerator:
+    def __init__(self, text="生成返信"):
+        self.text = text
+        self.calls = []
+
+    def generate(self, handle, post_text, history):
+        self.calls.append((handle, post_text, history))
+        return self.text
+
+    def generate_for_manual_reply(self, target_text):
+        self.calls.append(("manual", target_text))
+        return self.text
+
+
+class InMemoryReplyStateRepository:
+    def __init__(self):
+        self.last_seen = {}
+        self.replied = set()
+        self.counts = {}
+        self.calls = []
+
+    def find_last_seen(self, handle):
+        return self.last_seen.get(handle)
+
+    def save_last_seen(self, handle, post_uri, indexed_at):
+        self.calls.append(("save_last_seen", handle, post_uri, indexed_at))
+        self.last_seen[handle] = type(
+            "State",
+            (),
+            {"last_seen_post_uri": post_uri, "last_seen_indexed_at": indexed_at},
+        )()
+
+    def is_already_replied(self, post_uri):
+        return post_uri in self.replied
+
+    def mark_replied(self, post_uri, handle, replied_post_uri):
+        self.calls.append(("mark_replied", post_uri, handle, replied_post_uri))
+        self.replied.add(post_uri)
+
+    def count_today(self, handle, target_date):
+        return self.counts.get((handle, target_date), 0)
+
+    def increment_today(self, handle, target_date):
+        self.calls.append(("increment_today", handle, target_date))
+        self.counts[(handle, target_date)] = self.count_today(handle, target_date) + 1
+
+
+class InMemoryConversationRepository:
+    def __init__(self):
+        self.messages = []
+
+    def append_user_message(self, handle, content):
+        self.messages.append(("user", handle, content))
+
+    def append_assistant_message(self, handle, content):
+        self.messages.append(("assistant", handle, content))
+
+    def find_recent(self, handle, limit):
+        return []
+
+
+class BlueskyReplyServiceTest(unittest.TestCase):
+    def test_run_once_replies_to_new_post_and_updates_state(self):
+        post = BlueskyFeedPost(
+            uri="at://did:plc:alice/app.bsky.feed.post/1",
+            cid="cid-1",
+            text="hello",
+            indexed_at=datetime(2026, 3, 28, 0, 0, tzinfo=timezone.utc),
+            repost=False,
+            reply=False,
+            root_uri=None,
+            root_cid=None,
+        )
+        client = FakeBlueskyApiClient()
+        client.get_author_feed = lambda did, limit, access_jwt=None: [post]
+        repository = InMemoryReplyStateRepository()
+        conversation = InMemoryConversationRepository()
+        generator = FakeReplyTextGenerator("返信します")
+        service = BlueskyReplyService(
+            BlueskyProperties(
+                enabled=True,
+                handle="rei.bsky.social",
+                app_password="app-password",
+                reply=BlueskyReplyProperties(
+                    enabled=True,
+                    users=[BlueskyReplyUser("alice.bsky.social", probability=1.0, max_replies_per_day=1)],
+                ),
+            ),
+            FakeAuthorFeedClient(),
+            repository,
+            conversation,
+            generator,
+            client,
+            random_source=lambda: 0.0,
+            today_factory=lambda: date(2026, 3, 28),
+            now_factory=lambda: datetime(2026, 3, 28, 0, 30, tzinfo=timezone.utc),
+        )
+
+        service.run_once()
+
+        self.assertIn(("user", "alice.bsky.social", "hello"), conversation.messages)
+        self.assertIn(("assistant", "alice.bsky.social", "返信します"), conversation.messages)
+        self.assertIn(("mark_replied", post.uri, "alice.bsky.social", "at://did:plc:abc/app.bsky.feed.post/reply"), repository.calls)
+        self.assertIn(("increment_today", "alice.bsky.social", date(2026, 3, 28)), repository.calls)
+        self.assertIn(("save_last_seen", "alice.bsky.social", post.uri, post.indexed_at), repository.calls)
+
+    def test_run_once_does_nothing_when_reply_is_disabled(self):
+        author_feed = FakeAuthorFeedClient()
+        service = BlueskyReplyService(
+            BlueskyProperties(reply=BlueskyReplyProperties(enabled=False)),
+            author_feed,
+            InMemoryReplyStateRepository(),
+            InMemoryConversationRepository(),
+            FakeReplyTextGenerator(),
+            FakeBlueskyApiClient(),
+        )
+
+        service.run_once()
+
+        self.assertEqual([], author_feed.calls)
+
+
+class BlueskyReplySchedulerTest(unittest.TestCase):
+    def test_run_delegates_to_service(self):
+        calls = []
+
+        class FakeService:
+            def run_once(self):
+                calls.append("run_once")
+
+        BlueskyReplyScheduler(FakeService()).run()
+
+        self.assertEqual(["run_once"], calls)
 
 
 if __name__ == "__main__":
