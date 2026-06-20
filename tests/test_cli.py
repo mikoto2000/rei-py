@@ -5,6 +5,8 @@ from pathlib import Path
 
 from rei.chat_commands import ModelHolder
 from rei.cli import create_agent, create_command_registry, main
+from rei.database import SqliteConnectionFactory
+from rei.interest import InterestUpdateService
 from rei.paths import ReiPaths
 from rei.settings import Settings, SettingsError
 
@@ -245,6 +247,50 @@ class CliTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertIn("日次ブリーフィング", stdout.getvalue())
 
+    def test_default_briefing_command_includes_interest_updates_from_memory_db(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        class FakeCalendarService:
+            def list_events_for_date(self, target_date):
+                return []
+
+        class FakeTaskService:
+            def list_open(self):
+                return []
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            embedding_model="embedding-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=True,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = ReiPaths(Path(tmpdir))
+            interest_updates = InterestUpdateService(
+                SqliteConnectionFactory(paths.memory_db_path()),
+            )
+            interest_updates.save("Neovim 開発環境", "reason", "query", "Neovim docs", ["https://example.com/nvim"])
+            registry = create_command_registry(
+                FakeAgent(),
+                ModelHolder("model-a"),
+                settings=settings,
+                paths=paths,
+                task_service=FakeTaskService(),
+                google_calendar_service=FakeCalendarService(),
+            )
+            stdout = io.StringIO()
+
+            exit_code = registry.dispatch("/briefing today", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertIn("Neovim 開発環境 | Neovim docs | https://example.com/nvim", stdout.getvalue())
+
     def test_create_command_registry_registers_search_command(self):
         class FakeAgent:
             def chat(self, message):
@@ -320,6 +366,35 @@ class CliTest(unittest.TestCase):
 
         self.assertEqual(0, exit_code)
         self.assertEqual("会話履歴のあるユーザーはありません\n", stdout.getvalue())
+
+    def test_create_command_registry_registers_interest_command(self):
+        class FakeAgent:
+            def chat(self, message):
+                return f"answer: {message}"
+
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            embedding_model="embedding-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=True,
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            registry = create_command_registry(
+                FakeAgent(),
+                ModelHolder("model-a"),
+                settings=settings,
+                paths=ReiPaths(Path(tmpdir)),
+            )
+            stdout = io.StringIO()
+
+            exit_code = registry.dispatch("/interest list", stdout=stdout, stderr=io.StringIO())
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual("興味更新はありません\n", stdout.getvalue())
 
     def test_create_agent_persists_chat_history_to_memory_db(self):
         class FakeExecutor:

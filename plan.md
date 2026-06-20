@@ -243,9 +243,9 @@
 - [x] `ConversationInterestService` を移植する。
 - [x] `InterestUpdateService` を移植する。
 - [x] `InterestDiscoveryJob` を移植する。
-- [ ] `/interest list` を実装する。
-- [ ] `/interest discover` を実装する。
-- [ ] Web search / vector search / memory との統合を実装する。
+- [x] `/interest list` を実装する。
+- [x] `/interest discover` を実装する。
+- [x] Web search / vector search / memory との統合を実装する。
 
 ## Phase 19: MCP
 

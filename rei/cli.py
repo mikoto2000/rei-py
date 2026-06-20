@@ -23,7 +23,7 @@ from rei.briefing_tools import BriefingTools
 from rei.chat_commands import ModelHolder, OpenAiCompatibleModelsService, OpenAiModelsClient, register_chat_commands
 from rei.commands import CommandRegistry
 from rei.config_command import ExternalConfigFileService, register_config_commands
-from rei.conversation_history import ConversationHistoryRepository
+from rei.conversation_history import ConversationHistoryRepository, ConversationHistoryService
 from rei.database import SqliteConnectionFactory
 from rei.embed_commands import register_embed_commands
 from rei.embedding_client import OpenAiEmbeddingClient
@@ -37,6 +37,14 @@ from rei.feed_tools import FeedTools
 from rei.feed_update_service import FeedUpdateService
 from rei.google_calendar import GoogleCalendarService
 from rei.google_calendar_tools import GoogleCalendarTools
+from rei.interest import (
+    ConversationInterestService,
+    InterestDiscoveryJob,
+    InterestProperties,
+    InterestUpdateService,
+    LlmInterestTopicExtractor,
+)
+from rei.interest_commands import register_interest_commands
 from rei.memory_commands import register_memory_commands
 from rei.memory_conflict_resolver import MemoryConflictResolver
 from rei.memory_consolidator import MemoryConsolidatorService
@@ -132,6 +140,9 @@ def create_agent(
     if resolved_settings.memory_enabled:
         briefing_memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         briefing_memory_service.initialize_schema()
+    briefing_interest_update_service = None
+    if resolved_settings.memory_enabled or resolved_settings.interest_enabled:
+        briefing_interest_update_service = InterestUpdateService(SqliteConnectionFactory(resolved_paths.memory_db_path()))
     briefing_tools = BriefingTools(
         BriefingService(
             calendar_service=_EmptyCalendarService(),
@@ -140,6 +151,7 @@ def create_agent(
             briefing_narrator=AiBriefingNarrator(_AgentSummaryGeneratorPlaceholder()),
             feed_service=feed_service,
             feed_properties=FeedProperties(),
+            interest_update_service=briefing_interest_update_service,
             reminder_service=reminder_service,
             memory_service=briefing_memory_service,
         )
@@ -277,6 +289,11 @@ def create_command_registry(
     if settings is not None and settings.memory_enabled:
         briefing_memory_service = MemoryService(SqliteConnectionFactory(resolved_paths.memory_consolidation_db_path()))
         briefing_memory_service.initialize_schema()
+    interest_update_service = None
+    interest_connection_factory = None
+    if settings is not None:
+        interest_connection_factory = SqliteConnectionFactory(resolved_paths.memory_db_path())
+        interest_update_service = InterestUpdateService(interest_connection_factory)
     register_briefing_commands(
         registry,
         briefing_service
@@ -287,6 +304,7 @@ def create_command_registry(
             briefing_narrator=AiBriefingNarrator(_AgentSummaryGenerator(agent)),
             feed_service=feed_service,
             feed_properties=FeedProperties(),
+            interest_update_service=interest_update_service,
             reminder_service=reminder_service,
             memory_service=briefing_memory_service,
         ),
@@ -305,6 +323,25 @@ def create_command_registry(
     )
     if vector_service is not None:
         register_embed_commands(registry, vector_service)
+    if settings is not None and vector_service is not None and interest_update_service is not None:
+        conversation_repository = ConversationHistoryRepository(interest_connection_factory)
+        if settings.chat_memory_initialize_schema == "always":
+            conversation_repository.initialize_schema()
+        interest_properties = _interest_properties_from_settings(settings)
+        register_interest_commands(
+            registry,
+            interest_update_service,
+            InterestDiscoveryJob(
+                ConversationInterestService(
+                    ConversationHistoryService(conversation_repository),
+                    LlmInterestTopicExtractor(_AgentChatModel(agent)),
+                    interest_properties,
+                ),
+                SearchKnowledgeService(vector_service, web_search_orchestrator),
+                interest_update_service,
+                interest_properties,
+            ),
+        )
     if settings is not None:
         bluesky_connection_factory = SqliteConnectionFactory(resolved_paths.bluesky_db_path())
         bluesky_conversation_repository = BlueskyReplyConversationRepository(bluesky_connection_factory)
@@ -395,9 +432,32 @@ class _AgentSummaryGenerator:
         return self.agent.chat(prompt)
 
 
+class _AgentChatModel:
+    def __init__(self, agent: ReiAgent):
+        self.agent = agent
+
+    def invoke(self, prompt: str) -> str:
+        return self.agent.chat(prompt)
+
+
 class _AgentSummaryGeneratorPlaceholder:
     def generate(self, prompt: str) -> str:
         return prompt
+
+
+def _interest_properties_from_settings(settings: Settings) -> InterestProperties:
+    return InterestProperties(
+        enabled=settings.interest_enabled,
+        lookback_days=settings.interest_lookback_days,
+        message_limit=settings.interest_message_limit,
+        min_score=settings.interest_min_score,
+        max_topics=settings.interest_max_topics,
+        recent_hours=settings.interest_recent_hours,
+        vector_top_k=settings.interest_vector_top_k,
+        web_top_k=settings.interest_web_top_k,
+        topic_update_interval_hours=settings.interest_topic_update_interval_hours,
+        past_query_lookback_days=settings.interest_past_query_lookback_days,
+    )
 
 
 def _fetch_feed_http_response(url: str) -> FeedHttpResponse:
