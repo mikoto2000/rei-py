@@ -242,7 +242,7 @@
 - [x] `LlmInterestTopicExtractor` を移植する。
 - [x] `ConversationInterestService` を移植する。
 - [x] `InterestUpdateService` を移植する。
-- [ ] `InterestDiscoveryJob` を移植する。
+- [x] `InterestDiscoveryJob` を移植する。
 - [ ] `/interest list` を実装する。
 - [ ] `/interest discover` を実装する。
 - [ ] Web search / vector search / memory との統合を実装する。

@@ -6,9 +6,12 @@ from rei.interest import (
     InterestProperties,
     InterestTopicCandidate,
     InterestUpdateService,
+    InterestDiscoveryJob,
     LlmInterestTopicExtractor,
     normalize_json_array,
 )
+from rei.search_knowledge import SearchKnowledgeResult
+from rei.web_search import WebSearchContext, WebSearchPage
 from tests.database_fixtures import temporary_sqlite_database
 
 
@@ -45,6 +48,35 @@ class FakeTopicExtractor:
     def extract(self, snippets, *, max_topics, past_queries=None):
         self.calls.append((snippets, max_topics, past_queries or []))
         return self.candidates
+
+
+class FakeConversationInterestService:
+    def __init__(self, candidates=None, fallback_candidates=None):
+        self.candidates = candidates or []
+        self.fallback_candidates = fallback_candidates or []
+        self.discover_calls = []
+        self.fallback_calls = []
+
+    def discover_candidates(self, past_queries=None):
+        self.discover_calls.append(past_queries or [])
+        return self.candidates
+
+    def discover_fallback_candidates(self, past_queries=None):
+        self.fallback_calls.append(past_queries or [])
+        return self.fallback_candidates
+
+
+class FakeSearchKnowledgeService:
+    def __init__(self, results_by_query):
+        self.results_by_query = results_by_query
+        self.calls = []
+
+    def search(self, query, vector_top_k, web_top_k, threshold, source):
+        self.calls.append((query, vector_top_k, web_top_k, threshold, source))
+        result = self.results_by_query[query]
+        if isinstance(result, Exception):
+            raise result
+        return result
 
 
 class LlmInterestTopicExtractorTest(unittest.TestCase):
@@ -225,6 +257,87 @@ class InterestUpdateServiceTest(unittest.TestCase):
             service.save_with_created_at("B", "reason", "outside", "summary", [], 1776384000000 - 10 * 24 * 60 * 60 * 1000)
 
             self.assertEqual(["within"], service.list_recent_search_queries(7))
+
+
+class InterestDiscoveryJobTest(unittest.TestCase):
+    def test_run_saves_search_results_as_interest_updates_when_enabled(self):
+        page = WebSearchPage("Neovim docs", "https://example.com/nvim", "snippet", "2026-04-18", "content")
+        with temporary_sqlite_database() as database:
+            updates = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+            conversation = FakeConversationInterestService(
+                [InterestTopicCandidate("Neovim 開発環境", "繰り返し話題", "neovim query", 0.82)]
+            )
+            search = FakeSearchKnowledgeService(
+                {
+                    "neovim query": SearchKnowledgeResult(
+                        "neovim query",
+                        [],
+                        WebSearchContext.primary_only([page]),
+                    )
+                }
+            )
+            job = InterestDiscoveryJob(conversation, search, updates, InterestProperties(enabled=True))
+
+            saved = job.run()
+
+        self.assertEqual(1, len(saved))
+        self.assertEqual("Neovim 開発環境", saved[0].topic)
+        self.assertEqual(["https://example.com/nvim"], saved[0].source_urls)
+        self.assertEqual([("neovim query", 3, 5, None, None)], search.calls)
+
+    def test_run_returns_empty_when_disabled(self):
+        conversation = FakeConversationInterestService([InterestTopicCandidate("topic", "reason", "query", 0.9)])
+        search = FakeSearchKnowledgeService({})
+
+        saved = InterestDiscoveryJob(conversation, search, None, InterestProperties(enabled=False)).run()
+
+        self.assertEqual([], saved)
+        self.assertEqual([], conversation.discover_calls)
+
+    def test_discover_now_passes_past_queries_to_discover_candidates(self):
+        with temporary_sqlite_database() as database:
+            updates = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+            updates.save_with_created_at("Topic A", "reason", "past-query-1", "summary", [], 1776384000000)
+            conversation = FakeConversationInterestService([])
+            job = InterestDiscoveryJob(conversation, FakeSearchKnowledgeService({}), updates, InterestProperties())
+
+            job.discover_now()
+
+        self.assertEqual([["past-query-1"]], conversation.discover_calls)
+
+    def test_discover_now_skips_topic_within_frequency_limit(self):
+        with temporary_sqlite_database() as database:
+            updates = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+            updates.save_with_created_at("Neovim", "reason", "existing", "summary", [], 1776384000000 - 60 * 60 * 1000)
+            conversation = FakeConversationInterestService([InterestTopicCandidate("Neovim", "reason", "new", 0.9)])
+            search = FakeSearchKnowledgeService({})
+            job = InterestDiscoveryJob(conversation, search, updates, InterestProperties())
+
+            saved = job.discover_now()
+
+        self.assertEqual([], saved)
+        self.assertEqual([], search.calls)
+
+    def test_discover_now_uses_fallback_when_initial_candidates_have_no_results(self):
+        fallback_page = WebSearchPage("Fallback", "https://example.com/fallback", "snippet", None, "content")
+        conversation = FakeConversationInterestService(
+            [InterestTopicCandidate("Candidate A", "reason", "query-a", 0.8)],
+            [InterestTopicCandidate("Candidate B", "reason", "query-b", 0.45)],
+        )
+        search = FakeSearchKnowledgeService(
+            {
+                "query-a": SearchKnowledgeResult("query-a", [], WebSearchContext.primary_only([])),
+                "query-b": SearchKnowledgeResult("query-b", [], WebSearchContext.primary_only([fallback_page])),
+            }
+        )
+        with temporary_sqlite_database() as database:
+            updates = InterestUpdateService(database.factory, now_ms=lambda: 1776384000000)
+            job = InterestDiscoveryJob(conversation, search, updates, InterestProperties())
+
+            saved = job.discover_now()
+
+        self.assertEqual(["Candidate B"], [update.topic for update in saved])
+        self.assertEqual([[]], conversation.fallback_calls)
 
 
 if __name__ == "__main__":

@@ -226,6 +226,92 @@ class InterestUpdateService:
         return [_row_to_interest_update(row) for row in rows]
 
 
+@dataclass(frozen=True)
+class InterestDiscoveryJob:
+    conversation_interest_service: Any
+    search_knowledge_service: Any
+    interest_update_service: Any
+    properties: InterestProperties
+
+    def run(self) -> list[InterestUpdate]:
+        return self._discover(force=False, progress_listener=lambda message: None)
+
+    def discover_now(self, progress_listener=None) -> list[InterestUpdate]:
+        return self._discover(force=True, progress_listener=progress_listener or (lambda message: None))
+
+    def _discover(self, *, force: bool, progress_listener) -> list[InterestUpdate]:
+        if not force and not self.properties.enabled:
+            return []
+
+        past_queries = self.interest_update_service.list_recent_search_queries(
+            self.properties.past_query_lookback_days
+        )
+
+        progress_listener("候補トピックを抽出しています...")
+        candidates = self.conversation_interest_service.discover_candidates(past_queries)
+        progress_listener(f"候補トピックを {len(candidates)} 件抽出しました")
+        used_fallback_candidates = False
+        if not candidates:
+            progress_listener("候補が 0 件だったため、条件を広げて再抽出しています...")
+            candidates = self.conversation_interest_service.discover_fallback_candidates(past_queries)
+            progress_listener(f"再抽出で候補トピックを {len(candidates)} 件抽出しました")
+            used_fallback_candidates = True
+
+        saved_updates = self._process_candidates(candidates, progress_listener)
+        if not saved_updates and not used_fallback_candidates:
+            progress_listener("更新が 0 件だったため、条件を広げて再抽出しています...")
+            fallback_candidates = self.conversation_interest_service.discover_fallback_candidates(past_queries)
+            progress_listener(f"再抽出で候補トピックを {len(fallback_candidates)} 件抽出しました")
+            saved_updates = self._process_candidates(fallback_candidates, progress_listener)
+        return saved_updates
+
+    def _process_candidates(self, candidates: list[InterestTopicCandidate], progress_listener) -> list[InterestUpdate]:
+        saved_updates = []
+        total = len(candidates)
+        for index, candidate in enumerate(candidates, start=1):
+            prefix = f"{index}/{total} 件目"
+            skip_reason = self._skip_reason(candidate)
+            if skip_reason is not None:
+                progress_listener(f"{prefix} はスキップ（{skip_reason}）: {candidate.topic}")
+                continue
+            try:
+                progress_listener(f"{prefix} を検索しています: {candidate.topic}")
+                result = self.search_knowledge_service.search(
+                    candidate.search_query,
+                    self.properties.vector_top_k,
+                    self.properties.web_top_k,
+                    None,
+                    None,
+                )
+                pages = result.web_context.all_results()
+                if not pages:
+                    progress_listener(f"{prefix} は結果なし: {candidate.topic}")
+                    continue
+                saved_updates.append(
+                    self.interest_update_service.save(
+                        candidate.topic,
+                        candidate.reason,
+                        candidate.search_query,
+                        _summarize_pages(pages),
+                        [page.url for page in pages],
+                    )
+                )
+                progress_listener(f"{prefix} を追加しました: {candidate.topic}")
+            except Exception:
+                progress_listener(f"{prefix} の処理に失敗しました: {candidate.topic}")
+        return saved_updates
+
+    def _skip_reason(self, candidate: InterestTopicCandidate) -> str | None:
+        if self.interest_update_service.exists_by_topic_within_hours(
+            candidate.topic,
+            self.properties.topic_update_interval_hours,
+        ):
+            return "頻度制限内"
+        if self.interest_update_service.exists_by_search_query(candidate.search_query):
+            return "既存クエリ"
+        return None
+
+
 def parse_interest_topic_candidates(response: str) -> list[InterestTopicCandidate]:
     try:
         items = json.loads(normalize_json_array(response))
@@ -297,3 +383,8 @@ def _split_urls(source_urls: str) -> list[str]:
 
 def _iso_from_ms(timestamp_ms: int) -> str:
     return datetime.fromtimestamp(timestamp_ms / 1000, UTC).isoformat()
+
+
+def _summarize_pages(pages: list[Any]) -> str:
+    titles = [str(getattr(page, "title", "")) for page in pages[:2] if str(getattr(page, "title", "")).strip()]
+    return " / ".join(titles) if titles else "関連情報を検出"
