@@ -257,7 +257,7 @@
 
 ## Phase 20: Scheduling / Background Jobs
 
-- [ ] scheduler abstraction を追加する。
+- [x] scheduler abstraction を追加する。
 - [ ] feed update job を登録する。
 - [ ] reminder job を登録する。
 - [ ] interest discovery job を登録する。
