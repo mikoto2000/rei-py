@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import unittest
 
-from rei.background_jobs import register_feed_update_job, register_interest_discovery_job, register_reminder_job
+from rei.background_jobs import (
+    register_bluesky_reply_scheduler,
+    register_feed_update_job,
+    register_interest_discovery_job,
+    register_reminder_job,
+)
 from rei.scheduler import ManualScheduler
 
 
@@ -23,6 +28,14 @@ class FakeReminderJob:
 
 
 class FakeInterestDiscoveryJob:
+    def __init__(self):
+        self.calls = 0
+
+    def run(self):
+        self.calls += 1
+
+
+class FakeBlueskyReplyScheduler:
     def __init__(self):
         self.calls = 0
 
@@ -72,6 +85,17 @@ class BackgroundJobsTest(unittest.TestCase):
         self.assertEqual("interest-discovery", scheduler.jobs[0].name)
         self.assertEqual("0 0 7 * * *", scheduler.jobs[0].cron)
         scheduler.run_once("interest-discovery")
+        self.assertEqual(1, job.calls)
+
+    def test_register_bluesky_reply_scheduler_registers_default_cron(self):
+        scheduler = ManualScheduler()
+        job = FakeBlueskyReplyScheduler()
+
+        register_bluesky_reply_scheduler(scheduler, job)
+
+        self.assertEqual("bluesky-reply", scheduler.jobs[0].name)
+        self.assertEqual("*/15 * * * *", scheduler.jobs[0].cron)
+        scheduler.run_once("bluesky-reply")
         self.assertEqual(1, job.calls)
 
 

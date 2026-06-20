@@ -261,7 +261,7 @@
 - [x] feed update job を登録する。
 - [x] reminder job を登録する。
 - [x] interest discovery job を登録する。
-- [ ] bluesky reply scheduler を登録する。
+- [x] bluesky reply scheduler を登録する。
 - [ ] job 有効/無効設定を application.yaml から読む。
 - [ ] テストでは clock と scheduler を完全に fake 化する。
 

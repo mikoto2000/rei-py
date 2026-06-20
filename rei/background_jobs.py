@@ -31,3 +31,13 @@ def register_interest_discovery_job(
     enabled: bool = True,
 ) -> None:
     scheduler.register("interest-discovery", cron, interest_discovery_job.run, enabled=enabled)
+
+
+def register_bluesky_reply_scheduler(
+    scheduler: Any,
+    bluesky_reply_scheduler: Any,
+    *,
+    cron: str = "*/15 * * * *",
+    enabled: bool = True,
+) -> None:
+    scheduler.register("bluesky-reply", cron, bluesky_reply_scheduler.run, enabled=enabled)
