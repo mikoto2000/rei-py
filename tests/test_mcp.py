@@ -4,7 +4,24 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rei.mcp import McpServerDefinition, load_mcp_stdio_servers
+from rei.mcp import McpServerDefinition, McpStdioServerManager, load_mcp_stdio_servers
+
+
+class FakeProcess:
+    def __init__(self):
+        self.terminated = False
+        self.killed = False
+        self.wait_calls = []
+
+    def terminate(self):
+        self.terminated = True
+
+    def wait(self, timeout=None):
+        self.wait_calls.append(timeout)
+        return 0
+
+    def kill(self):
+        self.killed = True
 
 
 class McpConfigTest(unittest.TestCase):
@@ -61,6 +78,65 @@ class McpConfigTest(unittest.TestCase):
             servers = load_mcp_stdio_servers("file:.rei/mcp-servers.json", cwd=Path(tmpdir))
 
         self.assertEqual([], servers)
+
+
+class McpStdioServerManagerTest(unittest.TestCase):
+    def test_start_all_launches_servers_with_args_and_env(self):
+        calls = []
+        process = FakeProcess()
+
+        def popen(args, **kwargs):
+            calls.append((args, kwargs))
+            return process
+
+        manager = McpStdioServerManager(
+            [
+                McpServerDefinition("filesystem", "npx", ["-y", "server"], {"DEBUG": "1"}),
+            ],
+            popen_factory=popen,
+            base_env={"PATH": "/bin", "DEBUG": "0"},
+        )
+
+        running = manager.start_all()
+
+        self.assertEqual(["npx", "-y", "server"], calls[0][0])
+        self.assertEqual({"PATH": "/bin", "DEBUG": "1"}, calls[0][1]["env"])
+        self.assertEqual("filesystem", running[0].definition.name)
+        self.assertIs(process, running[0].process)
+
+    def test_close_terminates_started_processes(self):
+        process = FakeProcess()
+        manager = McpStdioServerManager(
+            [McpServerDefinition("echo", "python", ["server.py"])],
+            popen_factory=lambda args, **kwargs: process,
+            base_env={},
+        )
+        manager.start_all()
+
+        manager.close()
+
+        self.assertTrue(process.terminated)
+        self.assertEqual([5], process.wait_calls)
+        self.assertFalse(process.killed)
+
+    def test_close_kills_process_when_terminate_times_out(self):
+        class TimeoutProcess(FakeProcess):
+            def wait(self, timeout=None):
+                self.wait_calls.append(timeout)
+                raise TimeoutError()
+
+        process = TimeoutProcess()
+        manager = McpStdioServerManager(
+            [McpServerDefinition("echo", "python", ["server.py"])],
+            popen_factory=lambda args, **kwargs: process,
+            base_env={},
+        )
+        manager.start_all()
+
+        manager.close()
+
+        self.assertTrue(process.terminated)
+        self.assertTrue(process.killed)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
@@ -13,6 +15,51 @@ class McpServerDefinition:
     command: str
     args: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RunningMcpServer:
+    definition: McpServerDefinition
+    process: Any
+
+
+class McpStdioServerManager:
+    def __init__(
+        self,
+        servers: list[McpServerDefinition],
+        *,
+        popen_factory=None,
+        base_env: Mapping[str, str] | None = None,
+    ):
+        self.servers = servers
+        self.popen_factory = popen_factory or subprocess.Popen
+        self.base_env = dict(os.environ if base_env is None else base_env)
+        self.running_servers: list[RunningMcpServer] = []
+
+    def start_all(self) -> list[RunningMcpServer]:
+        if self.running_servers:
+            return list(self.running_servers)
+        for server in self.servers:
+            process = self.popen_factory(
+                [server.command, *server.args],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env={**self.base_env, **server.env},
+            )
+            self.running_servers.append(RunningMcpServer(server, process))
+        return list(self.running_servers)
+
+    def close(self) -> None:
+        for running in reversed(self.running_servers):
+            process = running.process
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except (TimeoutError, subprocess.TimeoutExpired):
+                process.kill()
+        self.running_servers.clear()
 
 
 def load_mcp_stdio_servers(config_location: str, *, cwd: Path | str | None = None) -> list[McpServerDefinition]:
