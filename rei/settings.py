@@ -56,6 +56,13 @@ class Settings:
     interest_past_query_lookback_days: int = 7
     mcp_enabled: bool = False
     mcp_stdio_servers_config: str = "file:.rei/mcp-servers.json"
+    feed_job_enabled: bool = True
+    feed_cron: str = "0 0 4 * * *"
+    reminder_job_enabled: bool = True
+    reminder_cron: str = "* * * * *"
+    interest_cron: str = "0 0 7 * * *"
+    bluesky_reply_enabled: bool = False
+    bluesky_reply_check_interval_seconds: int = 300
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -391,6 +398,61 @@ class Settings:
                 config,
                 "spring.ai.mcp.client.stdio.servers-configuration",
                 "file:.rei/mcp-servers.json",
+            ),
+            feed_job_enabled=_bool_setting(
+                "REI_FEED_JOB_ENABLED",
+                _env_or_config_or_default(source, "REI_FEED_JOB_ENABLED", config, "rei.feed.job-enabled", "true"),
+            ),
+            feed_cron=_env_or_config_or_default(
+                source,
+                "REI_FEED_CRON",
+                config,
+                "rei.feed.cron",
+                "0 0 4 * * *",
+            ),
+            reminder_job_enabled=_bool_setting(
+                "REI_REMINDER_JOB_ENABLED",
+                _env_or_config_or_default(
+                    source,
+                    "REI_REMINDER_JOB_ENABLED",
+                    config,
+                    "rei.reminder.job-enabled",
+                    "true",
+                ),
+            ),
+            reminder_cron=_env_or_config_or_default(
+                source,
+                "REI_REMINDER_CRON",
+                config,
+                "rei.reminder.cron",
+                "* * * * *",
+            ),
+            interest_cron=_env_or_config_or_default(
+                source,
+                "REI_INTEREST_CRON",
+                config,
+                "rei.interest.cron",
+                "0 0 7 * * *",
+            ),
+            bluesky_reply_enabled=_bool_setting(
+                "REI_BLUESKY_REPLY_ENABLED",
+                _env_or_config_or_default(
+                    source,
+                    "REI_BLUESKY_REPLY_ENABLED",
+                    config,
+                    "rei.bluesky.reply.enabled",
+                    "false",
+                ),
+            ),
+            bluesky_reply_check_interval_seconds=_int_setting(
+                "REI_BLUESKY_REPLY_CHECK_INTERVAL_SECONDS",
+                _env_or_config_or_default(
+                    source,
+                    "REI_BLUESKY_REPLY_CHECK_INTERVAL_SECONDS",
+                    config,
+                    "rei.bluesky.reply.check-interval-seconds",
+                    "300",
+                ),
             ),
         )
 

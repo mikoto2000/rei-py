@@ -48,6 +48,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(7, settings.interest_past_query_lookback_days)
         self.assertFalse(settings.mcp_enabled)
         self.assertEqual("file:.rei/mcp-servers.json", settings.mcp_stdio_servers_config)
+        self.assertTrue(settings.feed_job_enabled)
+        self.assertEqual("0 0 4 * * *", settings.feed_cron)
+        self.assertTrue(settings.reminder_job_enabled)
+        self.assertEqual("* * * * *", settings.reminder_cron)
+        self.assertEqual("0 0 7 * * *", settings.interest_cron)
+        self.assertFalse(settings.bluesky_reply_enabled)
+        self.assertEqual(300, settings.bluesky_reply_check_interval_seconds)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -91,6 +98,13 @@ class SettingsTest(unittest.TestCase):
                 "REI_INTEREST_PAST_QUERY_LOOKBACK_DAYS": "21",
                 "REI_MCP_ENABLED": "true",
                 "REI_MCP_STDIO_SERVERS_CONFIG": "file:/tmp/mcp-servers.json",
+                "REI_FEED_JOB_ENABLED": "false",
+                "REI_FEED_CRON": "0 30 4 * * *",
+                "REI_REMINDER_JOB_ENABLED": "false",
+                "REI_REMINDER_CRON": "*/5 * * * *",
+                "REI_INTEREST_CRON": "0 30 7 * * *",
+                "REI_BLUESKY_REPLY_ENABLED": "true",
+                "REI_BLUESKY_REPLY_CHECK_INTERVAL_SECONDS": "600",
             }
         )
 
@@ -133,6 +147,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(21, settings.interest_past_query_lookback_days)
         self.assertTrue(settings.mcp_enabled)
         self.assertEqual("file:/tmp/mcp-servers.json", settings.mcp_stdio_servers_config)
+        self.assertFalse(settings.feed_job_enabled)
+        self.assertEqual("0 30 4 * * *", settings.feed_cron)
+        self.assertFalse(settings.reminder_job_enabled)
+        self.assertEqual("*/5 * * * *", settings.reminder_cron)
+        self.assertEqual("0 30 7 * * *", settings.interest_cron)
+        self.assertTrue(settings.bluesky_reply_enabled)
+        self.assertEqual(600, settings.bluesky_reply_check_interval_seconds)
 
     def test_google_paths_default_under_working_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:

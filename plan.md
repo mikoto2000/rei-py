@@ -262,8 +262,8 @@
 - [x] reminder job を登録する。
 - [x] interest discovery job を登録する。
 - [x] bluesky reply scheduler を登録する。
-- [ ] job 有効/無効設定を application.yaml から読む。
-- [ ] テストでは clock と scheduler を完全に fake 化する。
+- [x] job 有効/無効設定を application.yaml から読む。
+- [x] テストでは clock と scheduler を完全に fake 化する。
 
 ## Phase 21: Packaging / Distribution
 

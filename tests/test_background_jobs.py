@@ -4,11 +4,13 @@ import unittest
 
 from rei.background_jobs import (
     register_bluesky_reply_scheduler,
+    register_configured_background_jobs,
     register_feed_update_job,
     register_interest_discovery_job,
     register_reminder_job,
 )
 from rei.scheduler import ManualScheduler
+from rei.settings import Settings
 
 
 class FakeFeedUpdateJob:
@@ -97,6 +99,45 @@ class BackgroundJobsTest(unittest.TestCase):
         self.assertEqual("*/15 * * * *", scheduler.jobs[0].cron)
         scheduler.run_once("bluesky-reply")
         self.assertEqual(1, job.calls)
+
+    def test_register_configured_background_jobs_uses_settings(self):
+        scheduler = ManualScheduler()
+        settings = Settings(
+            openai_base_url="https://example.test/v1",
+            openai_api_key="secret",
+            chat_model="gpt-test",
+            temperature=0.7,
+            chat_memory_max_messages=10,
+            chat_memory_initialize_schema="always",
+            memory_enabled=False,
+            feed_job_enabled=False,
+            feed_cron="0 30 4 * * *",
+            reminder_job_enabled=True,
+            reminder_cron="*/5 * * * *",
+            interest_enabled=True,
+            interest_cron="0 30 7 * * *",
+            bluesky_reply_enabled=True,
+            bluesky_reply_check_interval_seconds=600,
+        )
+
+        register_configured_background_jobs(
+            scheduler,
+            settings,
+            feed_update_job=FakeFeedUpdateJob(),
+            reminder_job=FakeReminderJob(),
+            interest_discovery_job=FakeInterestDiscoveryJob(),
+            bluesky_reply_scheduler=FakeBlueskyReplyScheduler(),
+        )
+
+        jobs = {job.name: job for job in scheduler.jobs}
+        self.assertFalse(jobs["feed-update"].enabled)
+        self.assertEqual("0 30 4 * * *", jobs["feed-update"].cron)
+        self.assertTrue(jobs["reminder"].enabled)
+        self.assertEqual("*/5 * * * *", jobs["reminder"].cron)
+        self.assertTrue(jobs["interest-discovery"].enabled)
+        self.assertEqual("0 30 7 * * *", jobs["interest-discovery"].cron)
+        self.assertTrue(jobs["bluesky-reply"].enabled)
+        self.assertEqual("*/10 * * * *", jobs["bluesky-reply"].cron)
 
 
 if __name__ == "__main__":
