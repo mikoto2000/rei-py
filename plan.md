@@ -259,7 +259,7 @@
 
 - [x] scheduler abstraction を追加する。
 - [x] feed update job を登録する。
-- [ ] reminder job を登録する。
+- [x] reminder job を登録する。
 - [ ] interest discovery job を登録する。
 - [ ] bluesky reply scheduler を登録する。
 - [ ] job 有効/無効設定を application.yaml から読む。

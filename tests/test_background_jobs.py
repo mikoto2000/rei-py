@@ -2,11 +2,19 @@ from __future__ import annotations
 
 import unittest
 
-from rei.background_jobs import register_feed_update_job
+from rei.background_jobs import register_feed_update_job, register_reminder_job
 from rei.scheduler import ManualScheduler
 
 
 class FakeFeedUpdateJob:
+    def __init__(self):
+        self.calls = 0
+
+    def run_once(self):
+        self.calls += 1
+
+
+class FakeReminderJob:
     def __init__(self):
         self.calls = 0
 
@@ -35,6 +43,17 @@ class BackgroundJobsTest(unittest.TestCase):
 
         self.assertFalse(scheduler.run_once("feed-update"))
         self.assertEqual(0, job.calls)
+
+    def test_register_reminder_job_registers_default_cron(self):
+        scheduler = ManualScheduler()
+        job = FakeReminderJob()
+
+        register_reminder_job(scheduler, job)
+
+        self.assertEqual("reminder", scheduler.jobs[0].name)
+        self.assertEqual("* * * * *", scheduler.jobs[0].cron)
+        scheduler.run_once("reminder")
+        self.assertEqual(1, job.calls)
 
 
 if __name__ == "__main__":

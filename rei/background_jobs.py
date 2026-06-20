@@ -11,3 +11,13 @@ def register_feed_update_job(
     enabled: bool = True,
 ) -> None:
     scheduler.register("feed-update", cron, feed_update_job.run_once, enabled=enabled)
+
+
+def register_reminder_job(
+    scheduler: Any,
+    reminder_job: Any,
+    *,
+    cron: str = "* * * * *",
+    enabled: bool = True,
+) -> None:
+    scheduler.register("reminder", cron, reminder_job.run_once, enabled=enabled)
