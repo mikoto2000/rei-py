@@ -46,6 +46,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(5, settings.interest_web_top_k)
         self.assertEqual(24, settings.interest_topic_update_interval_hours)
         self.assertEqual(7, settings.interest_past_query_lookback_days)
+        self.assertFalse(settings.mcp_enabled)
+        self.assertEqual("file:.rei/mcp-servers.json", settings.mcp_stdio_servers_config)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -87,6 +89,8 @@ class SettingsTest(unittest.TestCase):
                 "REI_INTEREST_WEB_TOP_K": "7",
                 "REI_INTEREST_TOPIC_UPDATE_INTERVAL_HOURS": "48",
                 "REI_INTEREST_PAST_QUERY_LOOKBACK_DAYS": "21",
+                "REI_MCP_ENABLED": "true",
+                "REI_MCP_STDIO_SERVERS_CONFIG": "file:/tmp/mcp-servers.json",
             }
         )
 
@@ -127,6 +131,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(7, settings.interest_web_top_k)
         self.assertEqual(48, settings.interest_topic_update_interval_hours)
         self.assertEqual(21, settings.interest_past_query_lookback_days)
+        self.assertTrue(settings.mcp_enabled)
+        self.assertEqual("file:/tmp/mcp-servers.json", settings.mcp_stdio_servers_config)
 
     def test_google_paths_default_under_working_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:

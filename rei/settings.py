@@ -54,6 +54,8 @@ class Settings:
     interest_web_top_k: int = 5
     interest_topic_update_interval_hours: int = 24
     interest_past_query_lookback_days: int = 7
+    mcp_enabled: bool = False
+    mcp_stdio_servers_config: str = "file:.rei/mcp-servers.json"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -378,6 +380,17 @@ class Settings:
                     "rei.interest.past-query-lookback-days",
                     "7",
                 ),
+            ),
+            mcp_enabled=_bool_setting(
+                "REI_MCP_ENABLED",
+                _env_or_config_or_default(source, "REI_MCP_ENABLED", config, "spring.ai.mcp.client.enabled", "false"),
+            ),
+            mcp_stdio_servers_config=_env_or_config_or_default(
+                source,
+                "REI_MCP_STDIO_SERVERS_CONFIG",
+                config,
+                "spring.ai.mcp.client.stdio.servers-configuration",
+                "file:.rei/mcp-servers.json",
             ),
         )
 
