@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+import unittest
+
+from rei.background_jobs import register_feed_update_job
+from rei.scheduler import ManualScheduler
+
+
+class FakeFeedUpdateJob:
+    def __init__(self):
+        self.calls = 0
+
+    def run_once(self):
+        self.calls += 1
+
+
+class BackgroundJobsTest(unittest.TestCase):
+    def test_register_feed_update_job_registers_default_cron(self):
+        scheduler = ManualScheduler()
+        job = FakeFeedUpdateJob()
+
+        register_feed_update_job(scheduler, job)
+
+        self.assertEqual("feed-update", scheduler.jobs[0].name)
+        self.assertEqual("0 0 4 * * *", scheduler.jobs[0].cron)
+        self.assertTrue(scheduler.jobs[0].enabled)
+        scheduler.run_once("feed-update")
+        self.assertEqual(1, job.calls)
+
+    def test_register_feed_update_job_can_be_disabled(self):
+        scheduler = ManualScheduler()
+        job = FakeFeedUpdateJob()
+
+        register_feed_update_job(scheduler, job, enabled=False)
+
+        self.assertFalse(scheduler.run_once("feed-update"))
+        self.assertEqual(0, job.calls)
+
+
+if __name__ == "__main__":
+    unittest.main()
