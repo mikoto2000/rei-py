@@ -27,6 +27,16 @@ class PackagingTest(unittest.TestCase):
         self.assertEqual("main", function_name)
         self.assertTrue(callable(getattr(import_module(module_name), function_name)))
 
+    def test_readme_documents_java_compatible_configuration_and_migration(self):
+        readme = Path("README.md").read_text(encoding="utf-8")
+
+        self.assertIn("## 主な機能", readme)
+        self.assertIn("## 外部設定ファイル", readme)
+        self.assertIn("## MCP", readme)
+        self.assertIn("## Java 版からの移行", readme)
+        self.assertIn("## ローカル DB schema", readme)
+        self.assertIn(".rei/memory.db", readme)
+
 
 def _load_pyproject():
     return tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))

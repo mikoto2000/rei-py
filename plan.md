@@ -270,9 +270,9 @@
 - [x] `pyproject.toml` の dependencies を機能ごとに整理する。
 - [x] optional dependencies を検討する。
 - [x] `rei` console script の起動を統合テストする。
-- [ ] `README.md` を Java 版 README と同等の構成へ更新する。
-- [ ] 移行ガイド: Java 版 `.rei` から Python 版 `.rei` への互換性を記載する。
-- [ ] データ移行が必要な DB schema を整理する。
+- [x] `README.md` を Java 版 README と同等の構成へ更新する。
+- [x] 移行ガイド: Java 版 `.rei` から Python 版 `.rei` への互換性を記載する。
+- [x] データ移行が必要な DB schema を整理する。
 
 ## Phase 22: Cross-Feature Regression
 
