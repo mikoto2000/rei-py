@@ -44,6 +44,16 @@ class Settings:
     bluesky_handle: str = ""
     bluesky_app_password: str = ""
     bluesky_max_post_length: int = 300
+    interest_enabled: bool = False
+    interest_lookback_days: int = 7
+    interest_message_limit: int = 200
+    interest_min_score: float = 0.6
+    interest_max_topics: int = 3
+    interest_recent_hours: int = 24
+    interest_vector_top_k: int = 3
+    interest_web_top_k: int = 5
+    interest_topic_update_interval_hours: int = 24
+    interest_past_query_lookback_days: int = 7
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -273,6 +283,100 @@ class Settings:
                     config,
                     "rei.bluesky.max-post-length",
                     "300",
+                ),
+            ),
+            interest_enabled=_bool_setting(
+                "REI_INTEREST_ENABLED",
+                _env_or_config_or_default(source, "REI_INTEREST_ENABLED", config, "rei.interest.enabled", "false"),
+            ),
+            interest_lookback_days=_int_setting(
+                "REI_INTEREST_LOOKBACK_DAYS",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_LOOKBACK_DAYS",
+                    config,
+                    "rei.interest.lookback-days",
+                    "7",
+                ),
+            ),
+            interest_message_limit=_int_setting(
+                "REI_INTEREST_MESSAGE_LIMIT",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_MESSAGE_LIMIT",
+                    config,
+                    "rei.interest.message-limit",
+                    "200",
+                ),
+            ),
+            interest_min_score=_float_setting(
+                "REI_INTEREST_MIN_SCORE",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_MIN_SCORE",
+                    config,
+                    "rei.interest.min-score",
+                    "0.6",
+                ),
+            ),
+            interest_max_topics=_int_setting(
+                "REI_INTEREST_MAX_TOPICS",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_MAX_TOPICS",
+                    config,
+                    "rei.interest.max-topics",
+                    "3",
+                ),
+            ),
+            interest_recent_hours=_int_setting(
+                "REI_INTEREST_RECENT_HOURS",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_RECENT_HOURS",
+                    config,
+                    "rei.interest.recent-hours",
+                    "24",
+                ),
+            ),
+            interest_vector_top_k=_int_setting(
+                "REI_INTEREST_VECTOR_TOP_K",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_VECTOR_TOP_K",
+                    config,
+                    "rei.interest.vector-top-k",
+                    "3",
+                ),
+            ),
+            interest_web_top_k=_int_setting(
+                "REI_INTEREST_WEB_TOP_K",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_WEB_TOP_K",
+                    config,
+                    "rei.interest.web-top-k",
+                    "5",
+                ),
+            ),
+            interest_topic_update_interval_hours=_int_setting(
+                "REI_INTEREST_TOPIC_UPDATE_INTERVAL_HOURS",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_TOPIC_UPDATE_INTERVAL_HOURS",
+                    config,
+                    "rei.interest.topic-update-interval-hours",
+                    "24",
+                ),
+            ),
+            interest_past_query_lookback_days=_int_setting(
+                "REI_INTEREST_PAST_QUERY_LOOKBACK_DAYS",
+                _env_or_config_or_default(
+                    source,
+                    "REI_INTEREST_PAST_QUERY_LOOKBACK_DAYS",
+                    config,
+                    "rei.interest.past-query-lookback-days",
+                    "7",
                 ),
             ),
         )

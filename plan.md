@@ -237,8 +237,8 @@
 
 ## Phase 18: Interest Discovery
 
-- [ ] `InterestProperties` を移植する。
-- [ ] `ConversationHistoryService` を移植する。
+- [x] `InterestProperties` を移植する。
+- [x] `ConversationHistoryService` を移植する。
 - [ ] `LlmInterestTopicExtractor` を移植する。
 - [ ] `ConversationInterestService` を移植する。
 - [ ] `InterestUpdateService` を移植する。

@@ -36,6 +36,16 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("", settings.bluesky_handle)
         self.assertEqual("", settings.bluesky_app_password)
         self.assertEqual(300, settings.bluesky_max_post_length)
+        self.assertFalse(settings.interest_enabled)
+        self.assertEqual(7, settings.interest_lookback_days)
+        self.assertEqual(200, settings.interest_message_limit)
+        self.assertEqual(0.6, settings.interest_min_score)
+        self.assertEqual(3, settings.interest_max_topics)
+        self.assertEqual(24, settings.interest_recent_hours)
+        self.assertEqual(3, settings.interest_vector_top_k)
+        self.assertEqual(5, settings.interest_web_top_k)
+        self.assertEqual(24, settings.interest_topic_update_interval_hours)
+        self.assertEqual(7, settings.interest_past_query_lookback_days)
 
     def test_env_overrides_defaults(self):
         settings = Settings.from_env(
@@ -67,6 +77,16 @@ class SettingsTest(unittest.TestCase):
                 "REI_BLUESKY_HANDLE": "rei.bsky.social",
                 "REI_BLUESKY_APP_PASSWORD": "app-password",
                 "REI_BLUESKY_MAX_POST_LENGTH": "200",
+                "REI_INTEREST_ENABLED": "true",
+                "REI_INTEREST_LOOKBACK_DAYS": "14",
+                "REI_INTEREST_MESSAGE_LIMIT": "50",
+                "REI_INTEREST_MIN_SCORE": "0.8",
+                "REI_INTEREST_MAX_TOPICS": "4",
+                "REI_INTEREST_RECENT_HOURS": "12",
+                "REI_INTEREST_VECTOR_TOP_K": "6",
+                "REI_INTEREST_WEB_TOP_K": "7",
+                "REI_INTEREST_TOPIC_UPDATE_INTERVAL_HOURS": "48",
+                "REI_INTEREST_PAST_QUERY_LOOKBACK_DAYS": "21",
             }
         )
 
@@ -97,6 +117,16 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("rei.bsky.social", settings.bluesky_handle)
         self.assertEqual("app-password", settings.bluesky_app_password)
         self.assertEqual(200, settings.bluesky_max_post_length)
+        self.assertTrue(settings.interest_enabled)
+        self.assertEqual(14, settings.interest_lookback_days)
+        self.assertEqual(50, settings.interest_message_limit)
+        self.assertEqual(0.8, settings.interest_min_score)
+        self.assertEqual(4, settings.interest_max_topics)
+        self.assertEqual(12, settings.interest_recent_hours)
+        self.assertEqual(6, settings.interest_vector_top_k)
+        self.assertEqual(7, settings.interest_web_top_k)
+        self.assertEqual(48, settings.interest_topic_update_interval_hours)
+        self.assertEqual(21, settings.interest_past_query_lookback_days)
 
     def test_google_paths_default_under_working_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:

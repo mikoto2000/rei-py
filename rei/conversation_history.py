@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
+from typing import Callable
 
 from rei.database import SqliteConnectionFactory
 
@@ -87,3 +89,13 @@ class ConversationHistoryRepository:
 
 def _chat_role(message_type: str) -> str:
     return "human" if message_type == "USER" else "ai"
+
+
+@dataclass(frozen=True)
+class ConversationHistoryService:
+    repository: ConversationHistoryRepository
+    now_ms: Callable[[], int] = lambda: int(time.time() * 1000)
+
+    def find_recent_user_messages(self, *, lookback_days: int, limit: int) -> list[ConversationSnippet]:
+        cutoff_timestamp_ms = self.now_ms() - lookback_days * 24 * 60 * 60 * 1000
+        return self.repository.find_recent_user_messages(cutoff_timestamp_ms=cutoff_timestamp_ms, limit=limit)

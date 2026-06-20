@@ -1,6 +1,6 @@
 import unittest
 
-from rei.conversation_history import ConversationHistoryRepository
+from rei.conversation_history import ConversationHistoryRepository, ConversationHistoryService
 from tests.database_fixtures import temporary_sqlite_database
 
 
@@ -66,6 +66,22 @@ class ConversationHistoryRepositoryTest(unittest.TestCase):
             repository.append_assistant_message("c1", "answer", timestamp_ms=1001)
 
             self.assertEqual(2, repository.count_messages())
+
+
+class ConversationHistoryServiceTest(unittest.TestCase):
+    def test_find_recent_user_messages_calculates_cutoff_from_lookback_days(self):
+        with temporary_sqlite_database() as database:
+            repository = ConversationHistoryRepository(database.factory)
+            repository.initialize_schema()
+            repository.append_user_message("c1", "old", timestamp_ms=999)
+            repository.append_user_message("c2", "recent 1", timestamp_ms=1000)
+            repository.append_assistant_message("c2", "assistant", timestamp_ms=1001)
+            repository.append_user_message("c3", "recent 2", timestamp_ms=2000)
+            service = ConversationHistoryService(repository, now_ms=lambda: 1000 + 2 * 24 * 60 * 60 * 1000)
+
+            snippets = service.find_recent_user_messages(lookback_days=2, limit=10)
+
+        self.assertEqual(["recent 1", "recent 2"], [snippet.content for snippet in snippets])
 
 
 if __name__ == "__main__":
